@@ -150,16 +150,9 @@ func (r *Reader) next() error {
 		return err
 	}
 	r.header = len(b)
-	last := h.filters[len(h.filters)-1]
-	if last.id != idLZMA2 {
-		return ErrUnsupported
-	}
-	if len(last.props) != 1 {
-		return ErrCorrupt
-	}
-	dict, ok := dictSize(last.props[0])
-	if !ok {
-		return ErrCorrupt
+	dict, err := h.filters[len(h.filters)-1].dict()
+	if err != nil {
+		return err
 	}
 	r.lz.W = r.lz.W[:0]
 	r.lz.Start = 0
@@ -178,6 +171,21 @@ func (r *Reader) next() error {
 	}
 	r.flags, r.size, r.sum, r.state = h, 0, newSum(r.check), inBlock
 	return nil
+}
+
+// dict is the size of the dictionary if f is LZMA2.
+func (f filterFlags) dict() (uint32, error) {
+	if f.id != idLZMA2 {
+		return 0, ErrUnsupported
+	}
+	if len(f.props) != 1 {
+		return 0, ErrCorrupt
+	}
+	n, ok := dictSize(f.props[0])
+	if !ok {
+		return 0, ErrCorrupt
+	}
+	return n, nil
 }
 
 func newFilter(f filterFlags) (filter.Filter, error) {

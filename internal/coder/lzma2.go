@@ -57,6 +57,9 @@ type Decoder2 struct {
 
 	Read int64 // from R
 
+	// Step makes Run2 stop between chunks.
+	Step bool
+
 	chunk      Chunk
 	rest       int // of the data of the chunk
 	needsDict  bool
@@ -166,8 +169,12 @@ func (d *Decoder2) next() error {
 
 // Run2 decodes until W has limit bytes, or to the end, for which it returns io.EOF.
 func (d *Decoder2) Run2(limit int) error {
+	had := len(d.W)
 	for {
 		if d.rest == 0 {
+			if d.Step && len(d.W) > had {
+				return nil
+			}
 			if d.finished {
 				return io.EOF
 			}

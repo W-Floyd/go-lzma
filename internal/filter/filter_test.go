@@ -17,7 +17,7 @@ func jumps(r *lzmatest.RNG, n int) (b []byte) {
 	word := func() uint32 { return uint32(r.N(1<<16))<<16 | uint32(r.N(1<<16)) }
 	for len(b) < n {
 		w := word()
-		switch r.N(12) {
+		switch r.N(13) {
 		case 0:
 			b = append(b, 0xe8+byte(r.N(2)), byte(w), byte(w>>8), byte(w>>16), byte(-r.N(2)))
 		case 1:
@@ -47,6 +47,10 @@ func jumps(r *lzmatest.RNG, n int) (b []byte) {
 			b = binary.LittleEndian.AppendUint32(b, 3|rd<<15|word()&0xfff07ffc)
 		case 11:
 			b = r.Noise(b, r.N(9), 256)
+		case 12:
+			for range 20 {
+				b = append(b, []byte{0xe8, 0xe9, 0, 0xff, 7}[r.N(5)])
+			}
 		}
 	}
 	return b[:n]
@@ -72,9 +76,40 @@ func Test(t *testing.T) {
 			if f, err = New(id, props, false); err != nil {
 				t.Fatal(err)
 			}
-			got, err := io.ReadAll(NewReader(&pieces{r, packed}, f))
+			// Other readers go on from the states at some places.
+			type place struct {
+				state    []byte
+				from, at int
+			}
+			var places []place
+			var decoder *Reader
+			in := &pieces{r: r, b: packed}
+			in.before = func() {
+				if len(places) == 0 || r.N(4) == 0 {
+					from := len(packed) - len(in.b)
+					places = append(places, place{append(decoder.AppendState(nil), 77), from, from - decoder.Pending()})
+				}
+			}
+			decoder = NewReader(in, f)
+			got, err := io.ReadAll(decoder)
 			if err != nil || !bytes.Equal(got, data) {
 				t.Fatalf("filter %d, seed %d: differs after decoding, %v", id, seed, err)
+			}
+			for n := range len(places[0].state) - 1 {
+				g, _ := New(id, props, false)
+				if _, err := NewReader(nil, g).SetState(places[0].state[:n]); err != ErrState {
+					t.Fatalf("filter %d, seed %d: %d bytes of a state: %v", id, seed, n, err)
+				}
+			}
+			for _, p := range places {
+				f, _ = New(id, props, false)
+				decoder = NewReader(bytes.NewReader(packed[p.from:]), f)
+				if rest, err := decoder.SetState(p.state); err != nil || !bytes.Equal(rest, []byte{77}) {
+					t.Fatalf("filter %d, seed %d: state: %v, %v", id, seed, rest, err)
+				}
+				if got, err := io.ReadAll(decoder); err != nil || !bytes.Equal(got, data[p.at:]) {
+					t.Fatalf("filter %d, seed %d: differs from %d on, %v", id, seed, p.at, err)
+				}
 			}
 		}
 	}
@@ -82,11 +117,13 @@ func Test(t *testing.T) {
 
 // pieces reads a few bytes at a time.
 type pieces struct {
-	r *lzmatest.RNG
-	b []byte
+	r      *lzmatest.RNG
+	b      []byte
+	before func()
 }
 
 func (p *pieces) Read(b []byte) (int, error) {
+	p.before()
 	if len(p.b) == 0 {
 		return 0, io.EOF
 	}

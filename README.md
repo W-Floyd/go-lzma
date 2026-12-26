@@ -87,6 +87,27 @@ about 11 times the dictionary with `bt4`.
 
 `RawReader.Used` has the length of a stream that was read.
 
+## Reading from the middle
+
+Package `seek` has indexes with which reading can begin anywhere in a file:
+
+```go
+x, err := xz.BuildIndex(ctx, f, size, seek.Options{}) // or lzip.BuildIndex, lzma.BuildIndex
+os.WriteFile("file.xz.idx", x.Bytes(), 0o644)         // seek.Parse reads it
+
+r, err := x.NewReader(f)
+n, err := r.ReadAt(p, 1<<30)                          // also from several goroutines
+io.Copy(w, r.Data())                                  // an io.ReadSeeker
+```
+
+Blocks of `.xz` and members of `.lz` are found without decoding. In those that are large, as `xz -T1` and
+`lzip` make them, the index has points to go on from. Each has the state of the decoder and up to a
+dictionary of data, so points that are close make a large index. By default they are 4 dictionaries
+apart, at least 16 MiB. With a negative `Spacing` there are none.
+
+Building checks the checksums of what it decodes, but reading does not. `seek.Build` makes indexes for
+LZMA and LZMA2 in other formats. The [format of the index](seek/INDEX.md) does not change.
+
 ## What made it
 
 `Search` finds what writes exactly the same bytes, by trying all that differ:
@@ -117,6 +138,7 @@ the command of XZ Utils or 7-Zip too.
 
 ## Missing
 
+- Reading several blocks at the same time.
 - Preset dictionaries, MicroLZMA, and flushing before the end (`--flush-timeout`).
 - Filters that `--block-list` changes from block to block are found by `Search`, but `xz.Program`
   does not have them. Nor does it have `--memlimit-compress`, which can change other options.

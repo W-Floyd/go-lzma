@@ -88,6 +88,21 @@ func (d *delta) Apply(b []byte) int {
 	return len(b)
 }
 
+func (d *delta) AppendState(dst []byte) []byte {
+	for i := range d.dist {
+		dst = append(dst, d.last[d.at-uint8(d.dist)+uint8(i)])
+	}
+	return dst
+}
+
+func (d *delta) SetState(b []byte) ([]byte, error) {
+	if len(b) < d.dist {
+		return nil, ErrState
+	}
+	d.at = uint8(copy(d.last[:], b[:d.dist]))
+	return b[d.dist:], nil
+}
+
 // branch is a filter for jumps. Relative targets become absolute ones when it encodes.
 type branch struct {
 	pos     uint32
@@ -99,6 +114,18 @@ func (f *branch) Apply(b []byte) int {
 	n := f.convert(b, f.pos, f.encode)
 	f.pos += uint32(n)
 	return n
+}
+
+func (f *branch) AppendState(dst []byte) []byte {
+	return binary.LittleEndian.AppendUint32(dst, f.pos)
+}
+
+func (f *branch) SetState(b []byte) ([]byte, error) {
+	if len(b) < 4 {
+		return nil, ErrState
+	}
+	f.pos = binary.LittleEndian.Uint32(b)
+	return b[4:], nil
 }
 
 func add(a, pos uint32, encode bool) uint32 {
@@ -311,4 +338,17 @@ func (f *x86) Apply(b []byte) (i int) {
 	f.skipped = mask
 	f.pos += uint32(i)
 	return i
+}
+
+func (f *x86) AppendState(dst []byte) []byte {
+	return append(f.branch.AppendState(dst), byte(f.skipped))
+}
+
+func (f *x86) SetState(b []byte) ([]byte, error) {
+	b, err := f.branch.SetState(b)
+	if err != nil || len(b) == 0 || b[0] > 7 {
+		return nil, ErrState
+	}
+	f.skipped = uint32(b[0])
+	return b[1:], nil
 }

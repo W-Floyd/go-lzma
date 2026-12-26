@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [internal, lzma, xz, lzip]
+        package: [internal, seek, lzma, xz, lzip]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

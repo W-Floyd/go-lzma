@@ -29,35 +29,7 @@ const (
 )
 
 // probs calls do with all probabilities that the options use.
-func (e *encoder) probs(do func([]uint16)) {
-	m, used := &e.Model, 1<<e.Options.Props.PB
-	for i := range m.IsMatch {
-		do(m.IsMatch[i][:used])
-	}
-	do(m.IsRep[:])
-	do(m.IsRep0[:])
-	do(m.IsRep1[:])
-	do(m.IsRep2[:])
-	for i := range m.IsRep0Long {
-		do(m.IsRep0Long[i][:used])
-	}
-	for i := range m.Slot {
-		do(m.Slot[i][:])
-	}
-	do(m.Special[:])
-	do(m.Align[:])
-	for _, l := range []*coder.LenModel{&m.MatchLen, &m.RepLen} {
-		do(l.Choice[:])
-		for i := range used {
-			do(l.Low[i][:])
-		}
-		for i := range used {
-			do(l.Mid[i][:])
-		}
-		do(l.High[:])
-	}
-	do(m.Lit)
-}
+func (e *encoder) probs(do func([]uint16)) { e.Model.Each(e.Options.Props, do) }
 
 // prices calls do with all prices that the options use.
 func (n *normal) prices(do func([]uint32)) {
