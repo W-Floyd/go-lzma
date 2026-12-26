@@ -1,0 +1,54 @@
+5.0.0_ 81a219b3cc f9f0e55be6 21872005c1 3b64e6c2f5 f11cd08a49 2f4535b778 44c0b02a1a a8c7dc5ae4 1927407d9c d9a8e62178 19e4ab3ead 34d55395c3 444e78722b c7b20dd7ba 30d8f15221 b3af3d5d20
+5.0.0_-0 7614dccb59 a50b2f9554 f656a9747d 8595a738bf bfbb967cba 111770db05 93f1c7b49f 366acac00e 39919f8d64 a929224302 53edc90558 30e68982a1 88fe684cb0 631b6ac023 e252c2ca9a 543a1415e5
+5.0.0_-1_-C_crc32 a15274bf49 6bb9e9baee c1ec546c4e 3aef2cd7d6 4351c50c8e d77e0d20bb aec5e43386 6b30c0bac4 3ae89f5778 565442948f 93a02b05e7 ad7c79665d e3fcbc8e2a 9197d14c89 d924323efb 6fac6eb00b
+5.0.0_-C_sha256_--x86_--lzma2=dict=5000 c57e4856f8 23457c728d 7398837442 1f8b0e241f 52400509f8 f09e9d1cbc 1eafa5a73a a21473a34f 29d0c189d1 a7b784ddfe 77d7fff840 2e6f8bb3fd 1bdba20679 00c6b75783 7965799b2c 06d925587b
+5.0.0_-C_none_--delta=dist=4_--arm=start=4096_--ia64_--lzma2=preset=1 543d27e4b0 911dd09444 e75d5fcb11 3b8686c9e2 9c1524ee7a 36fd508bbc b6260b6c9f e3a52dd2b0 0cf4967df2 16552645de 3111b01119 1f14d80fc0 2fa85b924a 4648e1765a af715ca5a4 97157f7a72
+5.2.5_ =5.0.0_
+5.2.5_-0 =5.0.0_-0
+5.2.5_-1_-C_crc32 =5.0.0_-1_-C_crc32
+5.2.5_-C_sha256_--x86_--lzma2=dict=5000 =5.0.0_-C_sha256_--x86_--lzma2=dict=5000
+5.2.5_-C_none_--delta=dist=4_--arm=start=4096_--ia64_--lzma2=preset=1 =5.0.0_-C_none_--delta=dist=4_--arm=start=4096_--ia64_--lzma2=preset=1
+5.2.5_-1_-T2 1d1ba5cb6d a58422f3f0 f1682c6ece 50d708b2f7 6452b17aa9 978eee2667 e5ce0a3120 15a94e3af9 bed12b2085 b186d0ad04 f4341d194b e01cc2ea1f eee0729afc 50054fa2d9 940d096db1 297637159c
+5.2.5_-1_-T2_--block-size=5000 8fc0b082f5 a6faf079a0 76c135aa00 e872e8c8a0 925c773b6e ecfaf92d53 dda102e094 f7e9ae2e6e be50282cd2 e475e609db 02d7d4eefa a0404fa7b3 063be8aeb9 18cdaee74e 7cfdddf884 1faea8cce6
+5.2.5_-1_-T1_--block-size=5000 62766b2611 cdbfe937b4 04a46a45cc 5937462b5b 5d7d2ede57 580ef46825 0230feea6a 0e3f4cdcb2 e2a8b126b4 2c6e6578da 7ba80407ff 6129bf0943 ee968e2e3e 843f964d4e f9923f9c2e cf33c9d595
+5.2.5_-1_-T1_--block-list=3000,,700 e739f74f41 540a019fd1 0ddf9c525a 212006164d b91785be42 99da059381 fc4c46f798 34d4f3bd25 369579d739 c8bd34d474 8c0f083575 63031f40f6 5cec77c0be afe2195f6b 42886c9614 881654e340
+5.2.5_-1_-T2_--block-list=10000,,3000 add7c3b818 eca151c5dc 960968304b 0f675e1d99 cc793b4d23 39ce724594 560e35f3df 3555bdbdf1 6c57b9cf30 176197ce61 754c99f99a fb0af93fb5 8fe186c702 57161fb216 818c8c48a6 1c3715b26a
+5.2.5_-1_-T2_--block-size=4000_--block-list=10000,10,0 10516b2511 2548bc3033 9131965c74 57d0da9f8e b2fd46c15c 5f54a4fcc6 902ecceca9 131e02d15e 7d51fa101b 542edb8684 ab08118a82 8877ba7bc3 5d405da87a dd6330d227 baa46128ad dbaba6ef6a
+5.4.7_ =5.0.0_
+5.4.7_-0 =5.0.0_-0
+5.4.7_-1_-C_crc32 =5.0.0_-1_-C_crc32
+5.4.7_-C_sha256_--x86_--lzma2=dict=5000 =5.0.0_-C_sha256_--x86_--lzma2=dict=5000
+5.4.7_-C_none_--delta=dist=4_--arm=start=4096_--ia64_--lzma2=preset=1 =5.0.0_-C_none_--delta=dist=4_--arm=start=4096_--ia64_--lzma2=preset=1
+5.4.7_-1_-T2 =5.2.5_-1_-T2
+5.4.7_-1_-T2_--block-size=5000 =5.2.5_-1_-T2_--block-size=5000
+5.4.7_-1_-T1_--block-size=5000 =5.2.5_-1_-T1_--block-size=5000
+5.4.7_-1_-T1_--block-list=3000,,700 =5.2.5_-1_-T1_--block-list=3000,,700
+5.4.7_-1_-T2_--block-list=10000,,3000 =5.2.5_-1_-T2_--block-list=10000,,3000
+5.4.7_-1_-T2_--block-size=4000_--block-list=10000,10,0 =5.2.5_-1_-T2_--block-size=4000_--block-list=10000,10,0
+5.6.0_ 933a42b6e4 649f3b679c c8dfee57af de0dbf1620 7379b70204 de3b7086a5 17e8bc8358 f9c4049d74 4e2a736e5f 4f744d5e98 d33e09728d e90e81bcc6 3168e8c772 28d38b5fd5 15a56ee401 abf53f9f17
+5.6.0_-0 27258b7edc dbf9de03d6 0d23ff70c5 545525f434 9fba91ddcf add38dbd69 a1c3c22ada 35f2d192d6 fdb0fae10c 94b91da567 a090159ebd c7141bea75 3484ed02cb fec3465fb1 0532c9cf9d 6968bb5693
+5.6.0_-1_-C_crc32 ec41494387 d229996d87 8db5a6bd26 771f1ef9aa 3e7336f7e4 99ad6140dd e2127d2e5d 29b41f3cee c8c951204f 6b5bc0a79a 5f7eb0d318 bb955d6547 c1ba3ad48f a33e50ece9 aa74fcbab3 2bc1346a22
+5.6.0_-C_sha256_--x86_--lzma2=dict=5000 65aa9ed1a6 e9c81512a6 e6583b0068 93ed6083e1 4e10934256 ce97c71778 aba4490df9 5adfc5d166 454cfae16b f555562d8a 0029fd8988 24e4855bca 5fe09e24ee 12d2176279 8bf3331071 b681b0871c
+5.6.0_-C_none_--delta=dist=4_--arm=start=4096_--ia64_--lzma2=preset=1 5efc7f04bb 711c7479fc b378f53b6d a08aa1ca5c 934155e8fb 90d601d7c2 a14e7c9b68 92ac359cb3 edbda75b6f e1fde9850b 17096b7e11 ed4c0febc7 e924fb4b56 f30e84a006 1f61c005c8 f58a4911e0
+5.6.0_-1_-T2 =5.2.5_-1_-T2
+5.6.0_-1_-T2_--block-size=5000 =5.2.5_-1_-T2_--block-size=5000
+5.6.0_-1_-T1_--block-size=5000 =5.2.5_-1_-T1_--block-size=5000
+5.6.0_-1_-T1_--block-list=3000,,700 =5.2.5_-1_-T1_--block-list=3000,,700
+5.6.0_-1_-T2_--block-list=10000,,3000 93570da0aa b289e6710f 8991b82341 5aa1296892 d8fdc2d16e 0c9bca1bd4 332359bf98 e238d6a6bb 3f6bedcdce 27a26364cf ba683aca32 181a92eca7 4f915a2e65 4fbdc9b847 fc21a07727 4b4abe6b99
+5.6.0_-1_-T2_--block-size=4000_--block-list=10000,10,0 =5.2.5_-1_-T2_--block-size=4000_--block-list=10000,10,0
+5.8.5_ =5.6.0_
+5.8.5_-0 =5.6.0_-0
+5.8.5_-1_-C_crc32 =5.6.0_-1_-C_crc32
+5.8.5_-C_sha256_--x86_--lzma2=dict=5000 =5.6.0_-C_sha256_--x86_--lzma2=dict=5000
+5.8.5_-C_none_--delta=dist=4_--arm=start=4096_--ia64_--lzma2=preset=1 =5.6.0_-C_none_--delta=dist=4_--arm=start=4096_--ia64_--lzma2=preset=1
+5.8.5_-1_-T2 =5.2.5_-1_-T2
+5.8.5_-1_-T2_--block-size=5000 =5.2.5_-1_-T2_--block-size=5000
+5.8.5_-1_-T1_--block-size=5000 =5.2.5_-1_-T1_--block-size=5000
+5.8.5_-1_-T1_--block-list=3000,,700 =5.2.5_-1_-T1_--block-list=3000,,700
+5.8.5_-1_-T2_--block-list=10000,,3000 =5.6.0_-1_-T2_--block-list=10000,,3000
+5.8.5_-1_-T2_--block-size=4000_--block-list=10000,10,0 =5.2.5_-1_-T2_--block-size=4000_--block-list=10000,10,0
+5.8.5_--powerpc_--lzma2=preset=0 b5f24fac58 9cb6a1edc8 01da651cfe d370559e40 6d5bff013a 8cebd61560 530d72d6eb 27b85ce2ed a3b5fd8e43 a5901f9d0a 766f514253 ea6a55b6eb c829b14b3e a0c70a599e 04a9c0958a e93cf22f4c
+5.8.5_--armthumb_--lzma2=preset=0 6d468110ff fecb305853 8b7b0233ee eb767b8457 2b34448d7d 3d8b7cb61e e58673975e 7a625e18da ec485c417b 9d98b9761a 655cb40b31 622d62510d 5e51845069 94c9a2277a ad63dc4497 9c3493d9f1
+5.8.5_--sparc_--lzma2=preset=0 74f2f3014f 2f729a3644 91b4c47875 febf7a0175 cdb6886fe0 1964073ae4 da81ceaee4 7dfddfb9d5 591bf62758 80901dfc75 24d5b5a7e2 d4a117ab28 8601f491b9 6e2b9ca8df d3304dbb81 57b2446037
+5.8.5_--arm64_--lzma2=preset=0 1198e7c1d3 c6ca4567f4 83271b91a7 4b927160ec bf81c1b177 e2c7aa80c2 8336f9cbdc 8985813f39 fa299e7023 7d74ca6cf1 63ec3cf152 ec85dfc43f e3954c9c91 71cad79c4e de74caac53 2a798f197f
+5.8.5_--riscv_--lzma2=preset=0 70e7eb793e c7bf6ca9ea 90cbbb04f7 0916eba770 9359eea783 48a25d2efe 530ab776d4 875015046d 0ff8a86fb5 4b41f9b444 fa3ee80c48 36298f08fd 38eb4fee11 9c71c2dae5 2fc711b790 d0bc39af75

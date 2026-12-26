@@ -5,6 +5,7 @@ package lzmatest
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"io"
 	"os/exec"
@@ -44,6 +45,24 @@ func oracle(t testing.TB, all []Input, name string, args ...string) [][]byte {
 	}
 	if err := cmd.Wait(); err != nil {
 		t.Fatal(err)
+	}
+	return outs
+}
+
+// command runs a program for each input.
+func command(t testing.TB, all []Input, name string, args ...string) [][]byte {
+	t.Helper()
+	outs := make([][]byte, len(all))
+	for i, in := range all {
+		cmd := exec.Command(name, args...)
+		cmd.Env = []string{} // no XZ_OPT and the like
+		cmd.Stdin = bytes.NewReader(in.Data)
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		var err error
+		if outs[i], err = cmd.Output(); err != nil {
+			t.Fatalf("%s %q: %v, %s", name, args, err, stderr.Bytes())
+		}
 	}
 	return outs
 }

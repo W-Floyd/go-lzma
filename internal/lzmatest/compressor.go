@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,12 +23,21 @@ type Compressor struct {
 	Name     string
 	Compress func(dst, src []byte) []byte
 	Program  string
-	Args     []string
+	Args     []string // ORACLES in them is that directory
+	// Command says that Program is a usual one, that compresses its input to its output.
+	Command bool
 }
 
 func (c Compressor) run(in Input) []byte { return c.Compress(nil, in.Data) }
 
 func (c Compressor) ask(t testing.TB, all []Input) [][]byte {
+	c.Args = slices.Clone(c.Args)
+	for i, a := range c.Args {
+		c.Args[i] = strings.ReplaceAll(a, "ORACLES", os.Getenv("LZMA_ORACLES"))
+	}
+	if c.Command {
+		return command(t, all, filepath.Join(os.Getenv("LZMA_ORACLES"), c.Program), c.Args...)
+	}
 	return oracle(t, all, filepath.Join(os.Getenv("LZMA_ORACLES"), c.Program), c.Args...)
 }
 

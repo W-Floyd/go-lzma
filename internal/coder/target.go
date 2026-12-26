@@ -92,3 +92,13 @@ func Same(a, b []byte) int {
 	}
 	return i
 }
+
+// At tells that the range coder begins at an offset of Want. Due gets then only what is
+// behind that.
+func (t *Target) At(base int) bool {
+	if t == nil {
+		return true
+	}
+	t.base, t.skip = base, false
+	return base <= len(t.Want)
+}

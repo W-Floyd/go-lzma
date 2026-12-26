@@ -15,6 +15,10 @@ parameters; 7-Zip releases of the same number contain the same encoder.
 
 | Parser group | Differs from the next row by |
 |---|---|
+| 4.23 - 4.27 | tests against fb, composites (12.4) |
+| 4.30 - 4.32, LZMA Utils 4.32.x | finder, both parsers, refresh (12.3) |
+| 4.34 - 4.43 | near matches of the finder, end of input (12.2) |
+| 4.49 - 4.57 | price scale, parameters (12.1) |
 | 4.58 | fast parser, end of input (section 11) |
 | 4.59 - 18.05 | 4096-cell optimum window, table refresh rules, some tie-breaks (section 10) |
 | 18.06 - 26.06 | - (sections 5 to 9) |
@@ -33,7 +37,7 @@ Independent of the parser:
 | dictionary as written in the 5 property bytes | 4.58-9.38; 15.05-21.02; 21.03+ |
 | LZMA2 | from 9.04; block rules 9.04-9.22, 9.35-17.00, 17.01+ |
 
-Encoders up to 4.57 are in section 12.
+Encoders up to 4.57 have their own parameters, see section 12.
 
 What the output depends on:
 
@@ -420,9 +424,171 @@ Fast parser:
   With exactly 3 bytes left before the call, offset 2 is behind the end of the input; what is there depends on the buffer (0 in
   fresh memory).
 
-## 12. Up to 4.57
+## 12. Releases up to 4.57
 
-See below; being written.
+The older encoder has the same model, range coder and frame (section 5). Groups: 4.49-4.57, 4.34-4.43,
+4.30-4.32 with LZMA Utils 4.32.x, 4.23-4.27. Each was fuzzed against its oracles like the newer ones
+(4,000 to 7,000 runs of 8 inputs per group, no difference left).
+
+### 12.1 4.49 - 4.57
+
+As 4.58 (section 11), but:
+
+**Parameters.** No levels, nothing derived. Defaults: dict 4M, fb 32, lc 3, lp 0, pb 2, normal parser, bt4,
+one thread. The finder is named: bt2, bt3, bt4, hc4 (tree or chain and the hash bytes, any case). Limits:
+dict 1..2^30, fb 5..273, lc 0..8, lp 0..4, pb 0..4, anything else is an error. algo 0 is the fast parser, every
+other value the normal one. mc 0 means 16 + fb/2, halved for hc4. The dictionary is written into the
+property bytes **exactly as given**.
+
+**Prices** are in 1/64 bit, INF = 2^28 - 1:
+
+- `P[j]`, j = 1..511: with t the largest number with 2^t <= j: (8-t)*64 + (((2^(t+1) - j)*64) >> t).
+  (P[0] is never used: a probability never gets that small.)
+- cost(p, 0) = P[p >> 2], cost(p, 1) = P[(2048 - p) >> 2]. (2048 - p, not the XOR.)
+- Direct bits cost 64 each, so SLOT adds 64*(slot/2 - 1 - 4).
+
+Both parsers, refresh rules and finders are those of 4.58.
+
+### 12.2 4.34 - 4.43
+
+As 12.1, but:
+
+**avail** is always the true number of bytes at the current position (the 4.58 peculiarity of section 11 is
+missing), in both parsers.
+
+**Fast parser**, step 9: as in section 11, comparing offsets 1 and 2 and so on, now up to min(avail, 273) at
+the next position; and see "stale window" below.
+
+**Finder**, single-threaded, instead of 4.2 steps 1 and 4 to 6 (same hashes, mask, tables, candidates and cut):
+
+1. If avail < hash bytes (3 for bt2): no matches, nothing inserted.
+2. best = 1.
+3. bt2: if c is valid and its third byte differs from b2: report (2, c), best = 2.
+4. bt3, bt4, hc4: if c2 is valid and its first byte equals b0: report (2, c2), best = 2, near = c2. bt4, hc4:
+   if c3 is valid and its first byte equals b0: if c3 = c2 drop the pair (2, c2); report (3, c3), best = 3,
+   near = c3. The lengths are never extended.
+5. If something was reported in step 4 and near = c: drop the last pair, best = 1.
+6. Tree or chain from c over all of it, reporting lengths > best. (Colliding positions may give lengths 2 and 3.) The
+   chain tests the byte at offset `best` first, as later.
+
+**Stale window.** The input lies in a sliding buffer. The step-9 test above reads through an address
+taken before the `read` of step 8. If that `read` moved the buffer, the test compares other bytes. To get
+the same bytes, model the buffer:
+
+- before = dict + 4096, behind = fb + 274, size = before + behind + (before + behind)/2 + 256; zeroed at the start,
+  base = 0 (input position of its first byte). Fill it to its end from the input at once.
+- After every step of the finder to position p: if p > limit, where limit = (end of the data in the buffer) - behind
+  while the input lasts, and the smaller of (end of the data) and (base + size - behind) after its end:
+  if p > base + size - behind, move: o = p - base - before, minus 1 if > 0; copy the data from offset o on to the front,
+  base += o; bytes behind the moved data keep their old content. Then fill up again.
+- A test through an address from before a move sees the buffer after it: the byte meant at position x is that at
+  x + o.
+
+Reads that return less than asked for shift the moment when this happens; the programs read whole
+blocks from files.
+
+Only inputs longer than about 1.5*dict can be affected.
+
+### 12.3 4.30 - 4.32 and LZMA Utils 4.32.x
+
+Prices as in 12.1 (1/64 bit). Everything else is described in full here.
+
+**Parameters.** Default dict 1M (the class; programs set their own), maximum 2^28. No mc: cut is 255 for trees
+and 16 for chains. algo 0: fast; 1: normal; 2 and more: "max", normal with more composites. Finders: bt2, bt3, bt4,
+bt4b, hc3, hc4. (The SDK also has seven Patricia finders, pat2, pat2h, pat3h, pat4h, pat2r..., not described here.
+LZMA Utils only have bt4, hc3 and hc4.)
+
+**Finder.** Tables, with t, u, v as in 4.1:
+
+| | H2 | H3 | main | direct bytes |
+|---|---|---|---|---|
+| bt2 | - | - | b0 + 256*b1 | 2 |
+| bt3 | t AND 1023 | - | 65536*b0 + 256*b1 + b2 | 3 |
+| bt4 | same | u AND (2^18 - 1) | v AND (2^20 - 1) | 0 |
+| bt4b | same | same | v AND (2^23 - 1) | 0 |
+| hc3 | same | - | u AND 65535 | 0 |
+| hc4 | same | same | v AND (2^20 - 1) | 0 |
+
+It gives, instead of pairs, a distance D[len] for every len from 2 to `longest`:
+
+1. avail < hash bytes: longest = 0, nothing inserted. lim = min(fb, avail). Look up and replace c2, c3, c.
+2. longest = 0. With H2: D[2] = c2's d and longest = 2 if c2 is valid and its first byte equals b0, otherwise D[2] =
+   2^32 - 1. With H3, the same for c3, D[3] and longest = 3. Then D[hash bytes] = 2^32 - 1.
+3. Trees with direct bytes, if lim = direct bytes: if c is valid, set D for longest+1 .. lim to c's d, longest =
+   lim. No insertion into the tree (the head was replaced; the links of this position are never set, and no
+   later position can use them, being at the end). Go to 5.
+4. Tree as in 4.2 with cut 255, lenL = lenR = direct bytes at the start; chain with cut 16 without the test at offset
+   `best`. Whenever a position gives len > longest: D[longest+1 .. len] = its d, longest = len. Stop at len = lim.
+5. Corrections: 4 bytes hashed: if D[4] < D[3], D[3] = D[4]. 3 or 4 bytes hashed: if D[3] < D[2], D[2] = D[3]. (Also if
+   longest is smaller; the values are then not used.)
+
+`read`: if longest = fb, extend it by comparison at D[fb] up to min(avail, 273); D stays filled up to fb. Only
+inserting does the same without results.
+
+**Fast parser.** n = min(avail, 273). near(a, b) means a < 2^25 and b >= 128*a.
+
+1. If ahead = 0, `read`; else use the saved result. There is no rule for few bytes left.
+2. Rep lengths up to n from the first byte on (1 is possible). R = the longest, first among equals. R >= fb: emit the rep.
+3. longest >= fb: emit D[fb] with `longest`.
+4. M = longest. While M > 2 and near(D[M-1], D[M]): M = M-1. If M = 2 and D[2] >= 128: M = 1. D0 = D[M].
+5. R >= 2 and (R+1 >= M, or R+2 >= M and D0 > 4096): emit the rep.
+6. M < 2: literal.
+7. `read` the next position, N = its longest, E[] its distances. If N >= 2 and any of: N >= M and E[M] < D0; N = M+1 and not
+   near(D0, E[N]); N > M+1; N+1 >= M and M >= 3 and near(E[M-1], D0): literal.
+8. If one of the reps matches at the next position with L >= 2 and L+1 >= M bytes, counted from its first byte: literal.
+9. Emit (M, D0).
+
+**Normal parser.** W = 4096, cells and offers as in section 7.
+
+Start:
+
+1. If ahead = 0, `read`; else use the saved result. n = min(avail, 273). No rule for few bytes left.
+2. Rep lengths R[i] up to n, 1 included; best = first longest. R[best] >= fb: emit it. Then longest >= fb: emit D[fb] with `longest`.
+3. C[1] = literal; if the byte equals the rep0 byte, offer a short rep.
+4. If longest < 2: emit C[1]'s item, **even if a rep of 2 or more bytes exists**.
+5. m = longest, but 0 if longest <= R[best]. Cells 2..m = match (len, D[len]) with its price, whatever it is. Cells up to
+   last = max(m, R[best]) behind them: INF.
+6. For i = 0..3, len = 2..R[i]: offer rep i.
+
+A match of length 2 with d >= 128 has price INF (not INF plus the rest: the start of its cell price and the
+isMatch/isRep costs are still added).
+
+Loop:
+
+1. cur = cur + 1. If cur = last: finish.
+2. State and reps of cell cur. `read`; longest >= fb: finish here, the result is saved.
+3. Offer the literal to C[cur+1]; `won` if taken.
+4. Short rep: if the bytes are equal and C[cur+1] was not reached from before cur by an item ending in rep0 of
+   2 or more bytes (len >= 2 and (dist = 0 or extra > 0)): offer it, taken also at an **equal** price. `won` does not change.
+5. full = min(avail, 4095 - cur); full < 2: next loop. n = min(full, fb).
+6. Literal + rep0: if n >= 3 and not `won` (the bytes at cur may be equal): k = equal bytes at rep0 from offset 1 on up to
+   offset n. k >= 2: offer to C[cur+1+k].
+7. For i = 0..3: L = rep length up to n, only if >= 2. Offer lengths L down to 2. With algo >= 2: composite rep + literal + rep0
+   from offset L+1 on up to min(L+1+fb, full), if at least 2 bytes are equal there.
+8. m = min(longest, n). Skip if m < 2, or if m = 2 and D[2] >= 128. For len = m down to 2: offer the match (len, D[len]).
+   With algo >= 2, and len = m or D[len] != D[len+1]: composite match + literal + rep0, as in 7.
+9. `last` grows as in section 7.
+
+There is no rule "from the first rep's length on": matches are offered for all lengths.
+
+**Refresh**, normal parser:
+
+- LEN, REPLEN: per ps, counter fb - 1, as in section 10.
+- ALIGN: right after coding every 16th aligned distance since the last time, also if ahead > 0.
+- SLOT, then DIST: after **every** item (also with ahead > 0), if the position after it is 512 or more bytes behind the
+  position of the last time (0 at the start). This comes after the ALIGN and LEN updates of that item.
+  When LZMA is encoded as one stream, positions count from its start.
+
+### 12.4 4.23 - 4.27
+
+As 12.3, but:
+
+- Normal parser: "longer than fb" instead of ">= fb" in start step 2 (both tests) and loop step 2.
+- Loop step 5: full = n = min(avail, 4095 - cur, fb).
+- Composite rep + literal + rep0 does not exist. Composite match + literal + rep0 (algo >= 2) is tried for every len
+  from m down to 2, and only up to offset n.
+- LEN, REPLEN: rows go up to len fb + 1, counters start at fb.
+- fb = 273 writes over the end of a table; my builds crash. Take it as unsupported.
 
 ## Oracle
 
@@ -440,6 +606,9 @@ See below; being written.
 | `datasize=N` or `auto` | announce the size for the hash table (17.01+); memory input of raw1 always does |
 | `hashbits=N` | 23.01+ |
 | `blocksize=N` or `solid`, `blockthreads=`, `totalthreads=` | section 9; `solid` with several block threads fails before 17.01 |
+
+Up to 4.57 (423 426 427 430 432 434 435 437 439 442 443 449 457, and `utils4327` for LZMA Utils) the same protocol, with only
+`format=raw1|alone props= eos= dict= lc= lp= pb= fb= algo= mc=` (mc from 434) and `mf=bt2|bt3|bt4|bt4b|hc3|hc4`.
 
 The archive of 21.03 lacks one source file; the build takes that of 21.04. Releases before 21.02 only know Windows threads; `shim/Threads.h`
 replaces that header, so their threaded finder runs too.
