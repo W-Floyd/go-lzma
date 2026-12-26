@@ -22,8 +22,8 @@ func must(t *testing.T, f func(dst, src []byte) ([]byte, error)) func(dst, src [
 
 var releasesSDKTest = []SDKRelease{458, 465, 904, 920, 1604, 1700, 1701, 1805, 1806, 1900, 2102, 2301, 2409, 2606}
 
-func levelsSDK(t *testing.T) (all []lzmatest.Compressor) {
-	for _, r := range releasesSDKTest {
+func levelsSDK(t *testing.T, releases ...SDKRelease) (all []lzmatest.Compressor) {
+	for _, r := range releases {
 		for level := range 10 {
 			e := r.Level(level)
 			all = append(all, lzmatest.Compressor{
@@ -98,7 +98,7 @@ func filesSDK(t *testing.T) (all []lzmatest.Compressor) {
 }
 
 func TestCompareSDK(t *testing.T) {
-	lzmatest.Compare(t, levelsSDK(t), func(seed, seeds int) []lzmatest.Group {
+	lzmatest.Compare(t, levelsSDK(t, releasesSDKTest...), func(seed, seeds int) []lzmatest.Group {
 		return []lzmatest.Group{{Name: "all", All: lzmatest.Generate([]int{9, 200, 5000, 100000}, seed+4, seeds)}}
 	})
 }
@@ -110,7 +110,7 @@ func TestCompareFilesSDK(t *testing.T) {
 }
 
 func TestGoldenSDK(t *testing.T) {
-	lzmatest.Golden(t, append(levelsSDK(t), filesSDK(t)...), lzmatest.GoldenInputs()[1:], "testdata/sdk.txt", *update)
+	lzmatest.Golden(t, append(levelsSDK(t, 458, 920, 1701, 1805, 2606), filesSDK(t)...), lzmatest.GoldenInputs()[1:], "testdata/sdk.txt", *update)
 }
 
 func TestSDKString(t *testing.T) {
@@ -136,6 +136,24 @@ func TestSDKString(t *testing.T) {
 	for _, s := range []string{"", "19", "19.0", "19.000", "x.00", "-9.20", "9.20 ", "3.12"} {
 		if r, err := ParseSDKRelease(s); err == nil {
 			t.Errorf("%q is %v", s, r)
+		}
+	}
+}
+
+func TestSameSDK(t *testing.T) {
+	for _, c := range []struct {
+		e           SDK
+		first, last SDKRelease
+	}{
+		{SDKRelease(1900).Level(1), 1806, 2606},
+		{SDKRelease(1900).Level(5), 1806, 2606},
+		{SDKRelease(1801).Level(9), 1701, 1805},
+		{SDKRelease(920).Alone(1), 459, 1805},
+		{SDKRelease(439).Alone(1), 434, 443},
+		{Utils(7), 430, 432},
+	} {
+		if s := c.e.Same(); s[0] != c.first || s[len(s)-1] != c.last {
+			t.Errorf("%v: %v", c.e, s)
 		}
 	}
 }

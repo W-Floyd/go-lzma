@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 
 	"github.com/W-Floyd/go-lzma/internal/coder"
@@ -269,6 +270,20 @@ func (d *sample) candidatesSDK(thorough bool) (all []Encoder) {
 		}
 	}
 	for _, r := range releasesSDK {
+		if !d.two {
+			for level := 9; level > 0 && r == 432; level-- {
+				if e := Utils(level); d.dict == 0 || d.dict == e.DictSize {
+					e.Props = d.props
+					all = append(all, e)
+				}
+			}
+			e := r.Alone(int64(d.size))
+			e.Props = d.props
+			if d.dict != 0 {
+				e.DictSize = d.dict
+			}
+			all = append(all, e)
+		}
 		for level := range 10 {
 			add(r.Level(9 - level))
 		}
@@ -335,6 +350,17 @@ func (s Search) Find(ctx context.Context, file []byte, limit int) (Recipe, []byt
 	if err != nil {
 		return r, plain, err
 	}
+	if h.Size >= 0 {
+		// liblzma never writes the size.
+		slices.SortStableFunc(found, func(a, b Encoder) int { return compareSDK(a) - compareSDK(b) })
+	}
 	r.Encoder, r.Others = found[0], found[1:]
 	return r, plain, nil
+}
+
+func compareSDK(e Encoder) int {
+	if _, ok := e.(SDK); ok {
+		return 0
+	}
+	return 1
 }

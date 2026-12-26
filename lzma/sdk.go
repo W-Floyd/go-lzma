@@ -5,6 +5,7 @@ package lzma
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/W-Floyd/go-lzma/internal/coder"
@@ -160,7 +161,7 @@ func (e SDK) String() string {
 		return s + ", lzma e"
 	}
 	best, fewest := "", 100
-	for i := range 10 {
+	for _, i := range []int{5, 9, 1, 7, 3, 0, 2, 4, 6, 8} {
 		q := e.Release.Level(i)
 		var d []string
 		add := func(differs bool, format string, v ...any) {
@@ -186,7 +187,7 @@ func (e SDK) String() string {
 		} else {
 			d = append([]string{fmt.Sprint("level ", i)}, d...)
 		}
-		if len(d) <= fewest {
+		if len(d) < fewest {
 			fewest, best = len(d), strings.Join(d, ",")
 		}
 	}
@@ -211,6 +212,13 @@ func (e SDK) Compress2(dst, src []byte) ([]byte, error) {
 		return dst, err
 	}
 	return e.encode(job{two: true, size: len(src)}, dst, src, nil), nil
+}
+
+// Reduced is e with the dictionary that the release takes for data of a size, if it knows that
+// before. "lzma e" does not.
+func (e SDK) Reduced(size int64) SDK {
+	e.DictSize = sdk.ReduceDict(int(e.Release.OrLatest()), e.DictSize, size)
+	return e
 }
 
 // DefaultBlockSize is the BlockSize of several threads, if none is given to them.
@@ -250,3 +258,25 @@ func (e SDK) class(size int) any {
 // HeaderDict is the dictionary as this release writes it before the data, which can be more
 // than it is.
 func (e SDK) HeaderDict() uint32 { return sdk.HeaderDict(int(e.Release.OrLatest()), e.DictSize) }
+
+var sdkReleases = []SDKRelease{
+	423, 426, 427, 430, 432, 434, 435, 437, 439, 442, 443, 449, 457, 458, 459, 460,
+	461, 462, 463, 465, 904, 906, 910, 911, 912, 918, 920, 921, 922, 935, 936, 938,
+	1505, 1506, 1507, 1508, 1509, 1510, 1511, 1512, 1513, 1514, 1600, 1601, 1602, 1603, 1604, 1700,
+	1701, 1800, 1801, 1803, 1805, 1806, 1900, 2102, 2103, 2104, 2106, 2107, 2200, 2201, 2301, 2405,
+	2406, 2407, 2408, 2409, 2500, 2501, 2600, 2601, 2602, 2603, 2604, 2605, 2606,
+}
+
+// Same are the releases that always give the same LZMA with the options of e, oldest first.
+func (e SDK) Same() (all []SDKRelease) {
+	r := e.Release.OrLatest()
+	for _, s := range sdkReleases {
+		q := e
+		q.Release = s
+		// Some limit things by the size of the data.
+		if s == r || q.class(1) == e.class(1) && q.class(math.MaxInt32) == e.class(math.MaxInt32) {
+			all = append(all, s)
+		}
+	}
+	return all
+}

@@ -1,0 +1,129 @@
+# go-lzma
+
+LZMA in pure Go, MIT licensed: `.lzma`, LZMA2, `.xz` and `.lz`. It compresses exactly as the
+original programs do: the same input gives the same bytes. So data that they compressed can be
+stored expanded and rebuilt, and it can tell what made a file. It reads these formats from any
+compressor.
+
+| | |
+|---|---|
+| XZ Utils, liblzma | 4.999.9beta, 5.0.0 to 5.8.5 |
+| LZMA SDK, and 7-Zip with the same numbers | 4.23 to 26.06 |
+| LZMA Utils | 4.32.7 |
+| lzip, clzip, minilzip (lzlib), plzip | all releases up to 1.26, 1.16, 1.16 and 1.13 |
+
+## Files
+
+Package `xz` has the command `xz` with its options, `lzip` has lzip and its relatives, and `lzma`
+has the encoders themselves and `.lzma` files.
+
+```go
+file, err := xz.New(lzma.XZ5_8_5, 6, false).Compress(nil, data) // xz -6
+
+p := xz.New(lzma.XZ5_2_5, 9, true)                              // xz -9e
+p.Filters = []xz.Filter{{ID: xz.X86}}                           // --x86
+p.Check = xz.CRC32                                              // --check=crc32
+p.Threaded = true                                               // -T0
+
+file, err = xz.NewSevenZip(2301, 9).Compress(nil, data)         // 7z a -txz -mx=9
+
+file, err = lzip.New(lzip.Plzip, 113, 9).Compress(nil, data)    // plzip -9
+
+file, err = lzma.XZ5_8_5.Preset(6, false).Compress(nil, data)   // xz --format=lzma
+file, err = lzma.Utils(7).Compress(nil, data)                   // lzma of LZMA Utils
+file, err = lzma.SDKRelease(1900).Alone(size).Compress(nil, data) // lzma e of the SDK
+
+r := xz.NewReader(f)         // any .xz file
+r := lzip.NewReader(f)       // any .lz file
+r, err := lzma.NewReader(f)  // any .lzma file
+```
+
+## Encoders
+
+`lzma.XZ` and `lzma.SDK` have all options. They make LZMA with or without an end marker, and LZMA2,
+without anything around it, as other formats have it.
+
+```go
+e := lzma.XZ5_8_5.Preset(6, false) // liblzma from xz 5.8.5, preset 6
+e.DictSize, e.Nice = 1<<20, 100
+out, err := e.CompressRaw(nil, data, false)
+
+s := lzma.SDKRelease(2301).Level(9) // LZMA SDK 23.01, level 9
+out, err = s.Compress2(nil, data)   // LZMA2
+```
+
+The output does not depend on the machine. With the same options, few releases differ:
+
+| | the same bytes |
+|---|---|
+| liblzma | 4.999.9beta to 5.0.8 and 5.2.1 on / 5.1.4beta, 5.2.0. These two differ in the fast mode only |
+| LZMA SDK | 4.23 to 4.27 / 4.30, 4.32 / 4.34 to 4.43 / 4.49, 4.57 / 4.58 / 4.59 to 17.00 / 17.01 to 18.05 / 18.06 on |
+
+What the levels mean changed more often, and so did what is around the data. `Same` has the
+releases that never differ from an encoder.
+
+## What made it
+
+`Search` finds what writes exactly the same bytes, by trying all that differ:
+
+```go
+recipe, data, err := xz.Search{}.Find(ctx, file) // lzma.ErrNotFound if nothing does
+fmt.Println(recipe)                              // xz 5.8.5 -9e --check=crc32
+again, err := recipe.Compress(nil, data)         // the same file
+
+recipe, data, err := lzma.Search{}.Find(ctx, file, 1<<30)  // .lzma, up to 1 GB
+programs, data, err := lzip.Search{}.Find(ctx, file)       // all that do
+
+// In other formats, such as .7z:
+encoders, err := lzma.Search{}.FindRaw(ctx, packed, data, header)
+encoders, err := lzma.Search{}.Find2(ctx, packed, data, dictSize)
+```
+
+Often several fit, above all for short data. Any of them rebuilds the data, so the one given need
+not be the one that made it: it is the latest of those that do the same.
+
+It tries all levels, with the dictionary and the properties that the data say, and usual match
+lengths with all parsers of the SDK. `Thorough` is for all match lengths and match finders.
+Numbers for `-mc` and `depth=` are not tried; `Search.Encoders` takes encoders to try instead.
+
+A recipe for `.xz` holds how the blocks are divided and what their headers have, so it is also found
+for other programs that use liblzma or the SDK, and for files that were joined. If it is known, it has
+the command of XZ Utils or 7-Zip too.
+
+## Missing
+
+- Preset dictionaries, MicroLZMA, and flushing before the end (`--flush-timeout`).
+- Filters that `--block-list` changes from block to block are found by `Search`, but `xz.Program`
+  does not have them. Nor does it have `--memlimit-compress`, which can change other options.
+- `-ms=` with a size for 7-Zip's `.xz`, and its option `-mmemuse=`.
+- The `.7z` format itself, and BCJ2.
+- The Patricia tree match finders that the SDK had up to 4.32.
+- Other encoders, like those of Go, Rust or Java packages, or of the SDK in C# and Java.
+- Compressing in a stream: the encoders take all data at once.
+- In the fast mode with `bt2` or `bt3`, the SDK from 4.34 to 4.57 reads what is in memory
+  behind the data. It is taken as in a new process.
+
+## How it was made
+
+XZ Utils is in the public domain or under 0BSD, the LZMA SDK is in the public domain, and lzip and
+its relatives are under the GPL, version 2 or later, or the BSD 2-Clause License. The code here was
+written without access to their source, from descriptions of the
+encoders' behaviour ([liblzma](lzma/SPEC-XZ.md), [LZMA SDK](lzma/SPEC-SDK.md) and [its
+programs](lzma/SPEC-SDK-FILES.md), [lzip](lzip/SPEC.md), [xz](xz/SPEC.md), [filters](xz/FILTERS.md))
+and the formats ([LZMA](lzma/FORMAT.md), [lzip](lzip/FORMAT.md)), and compared with the originals as
+black boxes. The descriptions were a separate step before it: they come from reading the originals
+and from experiment, and hold none of their text or code.
+
+## Tests
+
+`go test ./...` compares with sums of the originals' output, in `testdata`. To compare with the
+originals, build them and set `LZMA_ORACLES` to a directory with these links:
+
+```sh
+for p in xz sdk lzip; do CLI=1 oracles/$p/build.sh "$PWD/build/$p"; done
+mkdir oracles.dir
+ln -s "$PWD/build/xz" oracles.dir/xz
+ln -s "$PWD/build/sdk/bin" oracles.dir/sdk
+ln -s "$PWD/build/lzip/bin" oracles.dir/lzip
+LZMA_ORACLES="$PWD/oracles.dir" go test ./lzma -run CompareXZ -v
+```

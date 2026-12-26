@@ -352,18 +352,24 @@ func (p Program) Compress(dst, src []byte) ([]byte, error) {
 	return out, nil
 }
 
+// dataSize is how much plzip gives to a member, and the program with the dictionary for it.
+func (p Program) dataSize() (int64, Program) {
+	size := p.DataSize
+	if size == 0 {
+		size = max(2*int64(p.DictSize), 1<<17)
+		if p.Fast {
+			size = 1 << 20
+		}
+	} else if size < int64(p.DictSize) && !p.Fast {
+		p.DictSize = uint32(size)
+	}
+	return size, p
+}
+
 // compress returns nil if the file is not what target wants.
 func (p Program) compress(dst, src []byte, target *coder.Target) []byte {
 	if p.Tool == Plzip {
-		size := p.DataSize
-		if size == 0 {
-			size = max(2*int64(p.DictSize), 1<<17)
-			if p.Fast {
-				size = 1 << 20
-			}
-		} else if size < int64(p.DictSize) && !p.Fast {
-			p.DictSize = uint32(size)
-		}
+		size, p := p.dataSize()
 		for first := true; first || len(src) > 0; first = false {
 			n := min(size, int64(len(src)))
 			if dst, _ = p.member(n, n).append(dst, src[:n], target); dst == nil {

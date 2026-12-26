@@ -19,10 +19,13 @@ func TestSearch(t *testing.T) {
 	small.DictSize, small.Props = 1<<16, Props{0, 2, 0}
 	utils := SDKRelease(432).Level(0)
 	utils.DictSize, utils.FastBytes, utils.Algorithm = 1<<23, 64, Max
-	for _, e := range []Encoder{
+	for i, e := range []Encoder{
 		XZ5_8_5.Preset(6, false), XZ5_0_0.Preset(0, false), XZ5_2_0.Preset(2, false), XZ5_4_0.Preset(3, true), XZ4_999_9.Preset(3, false), small,
 		SDKRelease(1900).Level(5), SDKRelease(2301).Level(9), SDKRelease(2301).Level(1), SDKRelease(920).Level(9), SDKRelease(457).Level(5), utils,
 	} {
+		if testing.Short() && i%6 != 1 {
+			continue
+		}
 		t.Run(e.String(), func(t *testing.T) {
 			t.Parallel()
 			for _, plain := range [][]byte{long, short} {

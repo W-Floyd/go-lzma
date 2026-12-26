@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/W-Floyd/go-lzma/internal/filter"
@@ -87,6 +88,43 @@ func New(release lzma.XZRelease, level int, extreme bool) Program {
 	}
 }
 
+// String says it like the command: "xz 5.8.5 -6e --check=crc32".
+func (p Program) String() string {
+	r := p.LZMA.Release.OrLatest()
+	s := "xz " + r.String()
+	_, options, _ := strings.Cut(p.LZMA.String(), ", preset ")
+	preset, options, changed := strings.Cut(options, ",")
+	if !changed && len(p.Filters) == 0 {
+		s += " -" + preset
+	} else {
+		for _, f := range p.Filters {
+			s += " --" + f.ID.String()
+			if f.ID == Delta {
+				s += fmt.Sprintf("=dist=%d", f.Start)
+			} else if f.Start != 0 {
+				s += fmt.Sprintf("=start=%d", f.Start)
+			}
+		}
+		s += " --lzma2=preset=" + preset
+		if changed {
+			s += "," + options
+		}
+	}
+	if p.Check != CRC64 {
+		s += " --check=" + p.Check.String()
+	}
+	if p.Threaded != (r >= threadedByDefault) {
+		s += map[bool]string{false: " -T1", true: " -T0"}[p.Threaded]
+	}
+	if p.BlockSize > 0 {
+		s += fmt.Sprint(" --block-size=", p.BlockSize)
+	}
+	for i, n := range p.BlockList {
+		s += map[bool]string{false: ",", true: " --block-list="}[i == 0] + fmt.Sprint(n)
+	}
+	return s
+}
+
 const (
 	hasThreads        = 50104
 	threadedByDefault = 50502
@@ -96,10 +134,11 @@ const (
 type layout struct {
 	filters []filterFlags
 	apply   []Filter
-	header  int // the size
+	header  int // the size, or 0 for as much as it needs
 	packed  bool
 	size    bool
 	room    int64 // what a block may take before it is stored, or 0 if there is no limit
+	stored  bool  // it always is
 }
 
 // storedSize is that of n bytes in LZMA2 that does not compress.
@@ -182,6 +221,10 @@ func (p Program) cut(n, block int64) (sizes []int64) {
 
 // Compress appends the .xz file to dst that the program makes of a file src.
 func (p Program) Compress(dst, src []byte) ([]byte, error) {
+	return p.compress(dst, src, func(_ int, dst, in []byte) ([]byte, error) { return p.LZMA.Compress2(dst, in) })
+}
+
+func (p Program) compress(dst, src []byte, compress func(i int, dst, in []byte) ([]byte, error)) ([]byte, error) {
 	l, block, err := p.layout()
 	if err != nil {
 		return dst, err
@@ -190,21 +233,30 @@ func (p Program) Compress(dst, src []byte) ([]byte, error) {
 	if _, err := p.LZMA.Compress2(nil, nil); err != nil {
 		return dst, err
 	}
-	w := newStream(dst, p.Check)
-	sizes := p.cut(int64(len(src)), block)
+	return writeBlocks(dst, src, p.Check, p.cut(int64(len(src)), block), func(int) layout { return l }, compress)
+}
+
+// writeBlocks appends a stream.
+func writeBlocks(dst, src []byte, c Check, sizes []int64, layouts func(i int) layout, compress func(i int, dst, in []byte) ([]byte, error)) ([]byte, error) {
+	w := newStream(dst, c)
+	from := make([]int64, len(sizes)+1)
+	for i, n := range sizes {
+		from[i+1] = from[i] + n
+	}
 	next := ordered(len(sizes), func(i int) builtBlock {
-		from := int64(0)
-		for _, n := range sizes[:i] {
-			from += n
-		}
-		return l.build(src[from:from+sizes[i]], p.Check, p.LZMA.Compress2)
+		return layouts(i).build(src[from[i]:from[i+1]], c, func(dst, in []byte) ([]byte, error) { return compress(i, dst, in) })
 	})
+	var err error
 	for i := range sizes {
+		// All must be waited for.
 		b := next(i)
-		if b.err != nil {
-			return dst, b.err
+		if err == nil {
+			err = b.err
 		}
 		w.add(b)
+	}
+	if err != nil {
+		return dst, err
 	}
 	return w.end(), nil
 }
@@ -254,23 +306,23 @@ func (l layout) build(src []byte, check Check, compress func(dst, src []byte) ([
 	sum := newSum(check)
 	sum.write(src)
 	b.check, b.size = sum.append(nil), int64(len(src))
-	in := src
-	if len(l.apply) > 0 {
-		in = slices.Clone(src)
-		for _, f := range l.apply {
-			flags, err := f.flags()
-			if err != nil {
-				return builtBlock{err: err}
-			}
-			g, _ := filter.New(flags.id, flags.props, true)
-			g.Apply(in)
-		}
+	if l.stored {
+		b.bytes = stored(src)
+		return b
 	}
-	data, err := compress(make([]byte, l.header, l.header+len(src)/2+64), in)
+	in, err := applyAll(l.apply, src)
 	if err != nil {
 		return builtBlock{err: err}
 	}
-	packed := int64(len(data) - l.header)
+	room := l.header
+	if room == 0 {
+		room = 1 << 10 // the most there can be
+	}
+	data, err := compress(make([]byte, room, room+len(src)/2+64), in)
+	if err != nil {
+		return builtBlock{err: err}
+	}
+	packed := int64(len(data) - room)
 	if l.room > 0 && int64(l.header)+up4(packed)+int64(check.Size()) > l.room {
 		b.bytes = stored(src)
 		return b
@@ -282,7 +334,13 @@ func (l layout) build(src []byte, check Check, compress func(dst, src []byte) ([
 	if l.size {
 		h.size = b.size
 	}
-	h.appendSized(data[:0], l.header)
+	if l.header == 0 {
+		header := h.append(nil)
+		data = data[room-len(header):]
+		copy(data, header)
+	} else {
+		h.appendSized(data[:0], l.header)
+	}
 	b.bytes = data
 	return b
 }

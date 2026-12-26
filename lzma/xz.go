@@ -6,6 +6,7 @@ package lzma
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -326,7 +327,7 @@ func (e XZ) Same() (all []XZRelease) {
 	for _, s := range xzReleases {
 		q := e
 		q.Release = s
-		if s == r || q.class(1<<40) == e.class(1<<40) {
+		if s == r || q.class(math.MaxInt32) == e.class(math.MaxInt32) {
 			all = append(all, s)
 		}
 	}

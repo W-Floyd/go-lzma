@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"hash"
 	"hash/crc32"
 	"hash/crc64"
@@ -48,6 +49,21 @@ func (c Check) Size() int {
 		return 0
 	}
 	return 4 << ((c - 1) / 3)
+}
+
+// String is the name of xz's option.
+func (c Check) String() string {
+	switch c {
+	case None:
+		return "none"
+	case CRC32:
+		return "crc32"
+	case CRC64:
+		return "crc64"
+	case SHA256:
+		return "sha256"
+	}
+	return fmt.Sprint("check ", uint8(c))
 }
 
 var ecma = crc64.MakeTable(crc64.ECMA)
