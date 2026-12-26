@@ -66,6 +66,9 @@ func ReduceDict(release int, dict uint32, size int64) uint32 {
 
 // HeaderDict is the dictionary as the property bytes have it.
 func HeaderDict(release int, dict uint32) uint32 {
+	if release < 458 {
+		return dict
+	}
 	const mb = 1<<20 - 1
 	switch {
 	case release >= 2103 && dict >= 2<<20, release >= 1505 && release < 2103 && dict >= 4<<20:
@@ -96,6 +99,9 @@ func or(v, otherwise int) int {
 
 // Options normalizes p. ok is false for what the SDK refuses.
 func (p Params) Options(release int) (o Options, ok bool) {
+	if release < 458 {
+		return p.old(release)
+	}
 	level := or(p.Level, 5)
 	o = Options{Release: release, Dict: p.Dict, DataSize: p.DataSize}
 	if o.Dict == 0 {
@@ -155,6 +161,48 @@ func (p Params) Options(release int) (o Options, ok bool) {
 	ok = (ok || release >= 2103) && o.Props.Valid()
 	return o, ok
 }
+
+// old is Options for releases that have no levels. Algo is 2 or more for the most of releases
+// before 4.34, and Hash is BT4b for that finder of theirs.
+func (p Params) old(release int) (o Options, ok bool) {
+	o = Options{
+		Release: release, Dict: p.Dict, DataSize: -1,
+		Props:  coder.Props{LC: or(p.LC, 3), LP: or(p.LP, 0), PB: or(p.PB, 2)},
+		Normal: or(p.Algo, 1) != 0, More: or(p.Algo, 1) > 1,
+		FB: or(p.FB, 32), Tree: or(p.Tree, 1) != 0, Hash: or(p.Hash, 4), Cut: p.Cut,
+	}
+	if o.Dict == 0 {
+		if o.Dict = 1 << 22; release < 434 {
+			o.Dict = 1 << 20
+		}
+	}
+	if o.Cut <= 0 {
+		if o.Cut = 16 + o.FB/2; !o.Tree {
+			o.Cut /= 2
+		}
+	}
+	o.Threaded = p.Threads > 1 && o.Tree && release >= 449
+	most := uint32(1 << 30)
+	switch {
+	case release < 434:
+		most = 1 << 28
+		if o.Cut = 255; !o.Tree {
+			o.Cut = 16
+		}
+		ok = o.Tree && o.Hash >= 2 && o.Hash <= BT4b || !o.Tree && (o.Hash == 3 || o.Hash == 4)
+		if release < 430 && o.FB == coder.MaxMatch {
+			ok = false
+		}
+	case o.Tree:
+		ok = o.Hash >= 2 && o.Hash <= 4
+	default:
+		ok = o.Hash == 4
+	}
+	return o, ok && o.Props.Valid() && o.Dict >= 1 && o.Dict <= most && o.FB >= 5 && o.FB <= coder.MaxMatch
+}
+
+// BT4b is a value of Hash.
+const BT4b = 5
 
 // Block is the size of the blocks of LZMA2 with several threads, if none is given.
 func Block(release int, dict uint32) int {

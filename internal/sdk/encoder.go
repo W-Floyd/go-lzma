@@ -1,7 +1,7 @@
 // Copyright (c) 2026 William Floyd
 // SPDX-License-Identifier: MIT
 
-// Package sdk makes the LZMA and LZMA2 that the LZMA SDK and 7-Zip make, from 4.58 on. See
+// Package sdk makes the LZMA and LZMA2 that the LZMA SDK and 7-Zip make, from 4.23 on. See
 // lzma/SPEC-SDK.md.
 package sdk
 
@@ -21,6 +21,8 @@ type Options struct {
 	Cut      int   // mc
 	Threaded bool  // the match finder has threads of its own
 	DataSize int64 // that is known in advance, or -1
+	// More is for algo 2 and up of releases before 4.34.
+	More bool
 }
 
 // encoder is what LZMA and LZMA2 have in common.
@@ -38,10 +40,16 @@ type encoder struct {
 
 func newEncoder(data []byte, o Options) *encoder {
 	e := &encoder{Options: o, finder: newFinder(data, o)}
+	if o.Release < 449 && !o.Normal {
+		e.window = newWindow(data, o)
+	}
 	if o.Normal {
-		e.normal = &normal{encoder: e, window: 1 << 11}
+		e.normal = &normal{encoder: e, t: coder.Costs16, window: 1 << 11}
 		if o.Release < 1806 {
 			e.normal.window, e.normal.old = 1<<12, true
+		}
+		if o.Release < 458 {
+			e.normal.t = coder.CostsOld
 		}
 	}
 	e.Reset(o.Props)
@@ -78,6 +86,9 @@ func (e *encoder) first() {
 
 // Encode appends LZMA to dst. It returns nil if that is not what target wants.
 func Encode(dst, data []byte, o Options, marker bool, target *coder.Target) []byte {
+	if o.Release < 434 {
+		return encodeAncient(dst, data, o, marker, target)
+	}
 	e := newEncoder(data, o)
 	e.Out = dst
 	e.Init()
@@ -230,7 +241,7 @@ func (e *encoder) begin() (avail int) {
 	avail = len(e.data) - e.p
 	if e.pos == e.p {
 		e.matches, e.longest = e.find()
-	} else if e.Release < 459 {
+	} else if e.Release < 459 && e.Release >= 449 {
 		avail--
 	}
 	return min(avail, coder.MaxMatch)
@@ -313,21 +324,70 @@ func (e *encoder) fast() coder.Packet {
 	return match(d, m)
 }
 
-// repeats458 is what 4.58 has for repeats. It does not look at the first byte, and may look
-// at one behind the end.
+// repeats458 is what releases up to 4.58 have for repeats at p, behind p-1 of the parser. It
+// does not look at the first byte, and may look at some behind the end.
 func (e *encoder) repeats458(p int, dist uint32) int {
 	from := p - int(dist) - 1
-	if from < 0 || p+1 >= len(e.data) || e.data[from+1] != e.data[p+1] {
-		return -1
-	}
-	if p+2 >= len(e.data) {
-		if e.data[from+2] != 0 {
-			return -1
+	at := func(i int) byte {
+		if i < len(e.data) {
+			return e.data[i]
 		}
-		return 2
+		return 0
 	}
-	if e.data[from+2] != e.data[p+2] {
+	most := len(e.data) - p
+	if e.window != nil {
+		at = e.window.at
+		most = min(most, coder.MaxMatch)
+	}
+	if from < 0 || at(from+1) != at(p+1) || at(from+2) != at(p+2) {
 		return -1
 	}
-	return 2 + coder.Same(e.data[from+2:], e.data[p+2:])
+	n := 2
+	for n < most && at(from+n) == at(p+n) {
+		n++
+	}
+	return n
+}
+
+// window is where in memory the input is, for releases up to 4.43. They read from an old
+// address when the data have just been moved.
+type window struct {
+	data                 []byte
+	before, behind, size int
+	base                 int
+	bases                []int // that it had
+	shifted              int   // by the last step
+}
+
+func newWindow(data []byte, o Options) *window {
+	w := &window{data: data, before: int(o.Dict) + 4096, behind: o.FB + 274}
+	w.size = (w.before+w.behind)*3/2 + 256
+	return w
+}
+
+// step tells that the finder is now at p.
+func (w *window) step(p int) {
+	w.shifted = 0
+	if p > w.base+w.size-w.behind {
+		o := p - w.base - w.before
+		if o > 0 {
+			o--
+		}
+		w.bases = append(w.bases, w.base)
+		w.base += o
+		w.shifted = o
+	}
+}
+
+// at is what is read for a position by an address from before the last step.
+func (w *window) at(p int) byte {
+	p -= w.base - w.shifted // from the start of the memory
+	for i, base := len(w.bases), w.base; ; base = w.bases[i] {
+		if p+base < len(w.data) && p < w.size {
+			return w.data[p+base]
+		}
+		if i--; i < 0 {
+			return 0
+		}
+	}
 }

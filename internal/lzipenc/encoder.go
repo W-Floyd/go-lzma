@@ -122,11 +122,11 @@ func match(dist uint32, n int) coder.Packet {
 
 var literal = coder.Packet{Kind: coder.Literal, Len: 1}
 
-func (e *encoder) costs() *table {
+func (e *encoder) costs() *coder.Costs {
 	if e.Engine < 114 {
-		return oldTable
+		return coder.CostsOld
 	}
-	return newTable
+	return coder.CostsLzip
 }
 
 func (e *encoder) literalAt(p int) *[0x300]uint16 {
@@ -148,10 +148,10 @@ func (e *encoder) single(p int) (short, literal uint32) {
 	if from >= 0 {
 		back = e.data[from]
 	}
-	literal = t.zero(e.IsMatch[s][ps]) + t.literal(e.literalAt(p), s, cur, back)
-	short = infinity
+	literal = t.Zero(e.IsMatch[s][ps]) + t.Literal(e.literalAt(p), s, cur, back)
+	short = t.Infinity
 	if from >= 0 && cur == back {
-		short = t.one(e.IsMatch[s][ps]) + t.one(e.IsRep[s]) + t.zero(e.IsRep0[s]) + t.zero(e.IsRep0Long[s][ps])
+		short = t.One(e.IsMatch[s][ps]) + t.One(e.IsRep[s]) + t.Zero(e.IsRep0[s]) + t.Zero(e.IsRep0Long[s][ps])
 	}
 	return short, literal
 }

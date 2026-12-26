@@ -138,3 +138,51 @@ func TestCompareLarge(t *testing.T) {
 	}
 	lzmatest.Compare(t, all, func(seed, seeds int) []lzmatest.Group { return lzmatest.Groups(seed, seeds)[5:] })
 }
+
+// Releases without levels, with random options.
+func TestCompareOld(t *testing.T) {
+	var all []lzmatest.Compressor
+	rng := lzmatest.NewRNG(9)
+	finders := []struct {
+		name       string
+		tree, hash int
+	}{{"bt4", 1, 4}, {"bt2", 1, 2}, {"bt3", 1, 3}, {"hc4", 0, 4}, {"hc3", 0, 3}, {"bt4b", 1, BT4b}}
+	for i := range 220 {
+		r := []int{457, 449, 443, 439, 434, 432, 430, 427, 423, 4327}[i%10]
+		p := Unset
+		p.Dict, p.Algo = uint32(1)<<(12+rng.N(9)), rng.N(3)
+		p.FB = 5 + rng.N(1+rng.N(268))
+		p.LC = rng.N(5)
+		p.LP, p.PB = rng.N(5-p.LC), rng.N(5)
+		name, release := fmt.Sprint(r), r
+		n := 6
+		if r == 4327 {
+			name, release = "utils4327", 432
+		} else if r >= 434 {
+			n = 4
+		}
+		f := finders[rng.N(n)]
+		if r == 4327 && f.name != "hc3" && f.name != "hc4" {
+			f = finders[0]
+		}
+		p.Tree, p.Hash = f.tree, f.hash
+		args := []string{"format=raw1", "mf=" + f.name, fmt.Sprint("dict=", p.Dict), fmt.Sprint("algo=", p.Algo), fmt.Sprint("fb=", p.FB),
+			fmt.Sprint("lc=", p.LC), fmt.Sprint("lp=", p.LP), fmt.Sprint("pb=", p.PB)}
+		if r >= 434 && r < 500 && i%3 == 0 {
+			p.Cut = 1 + rng.N(40)
+			args = append(args, fmt.Sprint("mc=", p.Cut))
+		}
+		o, ok := p.Options(release)
+		if !ok {
+			t.Fatal("refused", args)
+		}
+		all = append(all, lzmatest.Compressor{
+			Name:     fmt.Sprintf("%s-%v", name, args[1:]),
+			Program:  "sdk/" + name + "/sdkenc",
+			Fresh:    p.Algo == 0 && p.Hash < 4 && r < 500, // it reads behind the end
+			Args:     args,
+			Compress: func(dst, src []byte) []byte { return Encode(dst, src, o, false, nil) },
+		})
+	}
+	lzmatest.Compare(t, all, groups(0, 1, 2, 3, 4, 5, 6, 60, 700, 20000, 70000))
+}

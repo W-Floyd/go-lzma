@@ -28,6 +28,7 @@ type cell struct {
 // normal is the parser for algo 1.
 type normal struct {
 	*encoder
+	t      *coder.Costs
 	old    bool // before 18.06
 	window int
 	cells  [1 << 12]cell
@@ -65,7 +66,7 @@ func (n *normal) renewLengths(l *lengths, m *coder.LenModel) {
 }
 
 func (n *normal) renew(l *lengths, m *coder.LenModel, ps uint32) {
-	m.LengthPrices(l.prices[ps][:], ps, n.FB)
+	n.t.Lengths(m, l.prices[ps][:], ps, n.FB)
 	l.left[ps] = n.FB - 1
 }
 
@@ -116,33 +117,8 @@ func (n *normal) refresh() {
 	}
 }
 
-func (n *normal) renewDistances() {
-	for j := range n.slots {
-		for s := range uint32(64) {
-			price := coder.TreePrice(n.Slot[j][:], s, 6)
-			if s >= coder.EndModel {
-				price += coder.DirectPrice * (s/2 - 5)
-			}
-			n.slots[j][s] = price
-		}
-	}
-	for d := range uint32(nearDists) {
-		slot, low := coder.Slot(d), uint32(0)
-		if slot >= coder.StartModel {
-			base, below := coder.SlotBase(slot)
-			low = coder.ReversePrice(n.Special[base-slot:], d-base, below)
-		}
-		for j := range n.near {
-			n.near[j][d] = n.slots[j][slot] + low
-		}
-	}
-}
-
-func (n *normal) renewAlign() {
-	for i := range n.align {
-		n.align[i] = coder.ReversePrice(n.Align[:], uint32(i), coder.AlignBits)
-	}
-}
+func (n *normal) renewDistances() { n.t.Distances(&n.Model, &n.slots, &n.near) }
+func (n *normal) renewAlign()     { n.t.Aligns(&n.Model, &n.align) }
 
 // matchPrice is that of a match behind the bits that say it is one.
 func (n *normal) matchPrice(length, dist, ps uint32) uint32 {
@@ -158,11 +134,11 @@ func (n *normal) matchPrice(length, dist, ps uint32) uint32 {
 func (n *normal) repChoice(i int, state uint8, ps uint32) uint32 {
 	switch i {
 	case 0:
-		return coder.Price0(n.IsRep0[state]) + coder.Price1(n.IsRep0Long[state][ps])
+		return n.t.Zero(n.IsRep0[state]) + n.t.One(n.IsRep0Long[state][ps])
 	case 1:
-		return coder.Price1(n.IsRep0[state]) + coder.Price0(n.IsRep1[state])
+		return n.t.One(n.IsRep0[state]) + n.t.Zero(n.IsRep1[state])
 	}
-	return coder.Price1(n.IsRep0[state]) + coder.Price1(n.IsRep1[state]) + coder.Price(n.IsRep2[state], uint32(i-2))
+	return n.t.One(n.IsRep0[state]) + n.t.One(n.IsRep1[state]) + n.t.Bit(n.IsRep2[state], uint32(i-2))
 }
 
 func (n *normal) literalAt(p int) *[0x300]uint16 {
@@ -219,14 +195,14 @@ func (n *normal) parse() {
 	c := &n.cells
 	c[0] = cell{state: state, reps: reps}
 	c[1] = cell{
-		price: coder.Price0(n.IsMatch[state][ps]) + coder.LiteralPrice(n.literalAt(p), state, cur, back),
+		price: n.t.Zero(n.IsMatch[state][ps]) + n.t.Literal(n.literalAt(p), state, cur, back),
 		len:   1,
 		dist:  isLiteral,
 	}
-	matchPrice := coder.Price1(n.IsMatch[state][ps])
-	repPrice := matchPrice + coder.Price1(n.IsRep[state])
+	matchPrice := n.t.One(n.IsMatch[state][ps])
+	repPrice := matchPrice + n.t.One(n.IsRep[state])
 	if back == cur && (n.old || repLens[0] == 0) {
-		price := repPrice + coder.Price0(n.IsRep0[state]) + coder.Price0(n.IsRep0Long[state][ps])
+		price := repPrice + n.t.Zero(n.IsRep0[state]) + n.t.Zero(n.IsRep0Long[state][ps])
 		if price < c[1].price {
 			c[1] = cell{price: price, len: 1}
 		}
@@ -249,7 +225,7 @@ func (n *normal) parse() {
 			n.offer(l, base+n.repLen.prices[ps][l], l, uint32(i), 0)
 		}
 	}
-	base := matchPrice + coder.Price0(n.IsRep[state])
+	base := matchPrice + n.t.Zero(n.IsRep[state])
 	for l, i := max(repLens[0]+1, 2), 0; l <= longest; l++ {
 		for int(list[i].n) < l {
 			i++
@@ -294,7 +270,7 @@ func (n *normal) offer(to int, price uint32, length int, dist uint32, extra int)
 func (n *normal) raise(last, e int) int {
 	for last < e {
 		last++
-		n.cells[last] = cell{price: coder.Infinity}
+		n.cells[last] = cell{price: n.t.Infinity}
 	}
 	return last
 }
@@ -345,22 +321,22 @@ func (n *normal) extend(p, at, last int) int {
 	cur, back := n.data[q], n.data[q-int(reps[0])-1]
 	full := min(len(n.data)-q, n.window-1-at)
 
-	litPrice := price + coder.Price0(n.IsMatch[state][ps])
+	litPrice := price + n.t.Zero(n.IsMatch[state][ps])
 	next := &n.cells[at+1]
 	won, tried := false, true
-	if !n.old && (next.price < coder.Infinity && back == cur || litPrice > next.price) {
+	if !n.old && (next.price < n.t.Infinity && back == cur || litPrice > next.price) {
 		tried = false
 	} else {
-		litPrice += coder.LiteralPrice(n.literalAt(q), state, cur, back)
+		litPrice += n.t.Literal(n.literalAt(q), state, cur, back)
 		won = n.offer(at+1, litPrice, 1, isLiteral, 0)
 	}
-	matchPrice := price + coder.Price1(n.IsMatch[state][ps])
-	repPrice := matchPrice + coder.Price1(n.IsRep[state])
-	short := repPrice + coder.Price0(n.IsRep0[state]) + coder.Price0(n.IsRep0Long[state][ps])
+	matchPrice := price + n.t.One(n.IsMatch[state][ps])
+	repPrice := matchPrice + n.t.One(n.IsRep[state])
+	short := repPrice + n.t.Zero(n.IsRep0[state]) + n.t.Zero(n.IsRep0Long[state][ps])
 	switch {
 	case back != cur:
 	case n.old:
-		if !(next.price < coder.Infinity && next.len >= 2 && (next.dist == 0 || next.extra > 0)) && short <= next.price {
+		if !(next.price < n.t.Infinity && next.len >= 2 && (next.dist == 0 || next.extra > 0)) && short <= next.price {
 			next.price, next.len, next.dist, next.extra = short, 1, 0, 0
 			won = true
 		}
@@ -410,7 +386,7 @@ func (n *normal) extend(p, at, last int) int {
 		return last
 	}
 	last = n.raise(last, at+longest)
-	base := matchPrice + coder.Price0(n.IsRep[state])
+	base := matchPrice + n.t.Zero(n.IsRep[state])
 	i := 0
 	for int(list[i].n) < start {
 		i++
@@ -429,7 +405,7 @@ func (n *normal) extend(p, at, last int) int {
 
 // rep0Price is the price of a long rep 0 with all its bits.
 func (n *normal) rep0Price(state uint8, ps uint32, length int) uint32 {
-	return coder.Price1(n.IsMatch[state][ps]) + coder.Price1(n.IsRep[state]) + n.repChoice(0, state, ps) +
+	return n.t.One(n.IsMatch[state][ps]) + n.t.One(n.IsRep[state]) + n.repChoice(0, state, ps) +
 		n.repLen.prices[ps][length]
 }
 
@@ -441,8 +417,8 @@ func (n *normal) long(q, at, last, l, full int, dist, item uint32, state uint8, 
 		return last
 	}
 	mask := uint32(1)<<n.Options.Props.PB - 1
-	total += coder.Price0(n.IsMatch[state][uint32(q+l)&mask]) +
-		coder.MatchedPrice(n.literalAt(q+l), n.data[q+l], n.data[q+l-int(dist)-1])
+	total += n.t.Zero(n.IsMatch[state][uint32(q+l)&mask]) +
+		n.t.Matched(n.literalAt(q+l), n.data[q+l], n.data[q+l-int(dist)-1])
 	total += n.rep0Price(coder.AfterLiteral(state), uint32(q+l+1)&mask, k)
 	e := at + l + 1 + k
 	last = n.raise(last, e)

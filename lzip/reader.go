@@ -103,6 +103,10 @@ func (z *Reader) start() error {
 	d := &z.d
 	d.Dict, _ = dictSize(h.dict)
 	d.W, d.Start, d.Pos = d.W[:0], 0, 0
+	if h.version == 0 {
+		// lzip up to 1.1 can begin with a repeated match, of a zero before the data.
+		d.W = append(d.W, 0)
+	}
 	d.Reset(props)
 	if err := d.Begin(); err != nil {
 		return err

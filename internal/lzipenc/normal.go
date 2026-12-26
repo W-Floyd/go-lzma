@@ -29,7 +29,7 @@ type node struct {
 type normal struct {
 	*encoder
 	*finder
-	t      *table
+	t      *coder.Costs
 	window int
 	nodes  [1 << 13]node
 	queue  []coder.Packet // the next is the last
@@ -94,33 +94,8 @@ func (n *normal) renewLengths(l *lengths, m *coder.LenModel, all bool) {
 	}
 }
 
-func (n *normal) renewDistances() {
-	for j := range n.slots {
-		for s := range uint32(64) {
-			cost := n.t.tree(n.Slot[j][:], s, 6)
-			if s >= coder.EndModel {
-				cost += 64 * (s/2 - 5)
-			}
-			n.slots[j][s] = cost
-		}
-	}
-	for d := range uint32(nearDists) {
-		slot, low := coder.Slot(d), uint32(0)
-		if slot >= coder.StartModel {
-			base, below := coder.SlotBase(slot)
-			low = n.t.reverse(n.Special[base-slot:], d-base, below)
-		}
-		for j := range n.near {
-			n.near[j][d] = n.slots[j][slot] + low
-		}
-	}
-}
-
-func (n *normal) renewAlign() {
-	for i := range n.align {
-		n.align[i] = n.t.reverse(n.Align[:], uint32(i), coder.AlignBits)
-	}
-}
+func (n *normal) renewDistances() { n.t.Distances(&n.Model, &n.slots, &n.near) }
+func (n *normal) renewAlign()     { n.t.Aligns(&n.Model, &n.align) }
 
 // refresh is before each call of the parser.
 func (n *normal) refresh() {
@@ -229,7 +204,7 @@ func (n *normal) run(target *coder.Target) bool {
 // matchCost is that of a match behind the bits that say it is one.
 func (n *normal) matchCost(length int, dist, ps uint32) uint32 {
 	if length == 2 && dist >= n.refuse {
-		return infinity
+		return n.t.Infinity
 	}
 	j := coder.LenState(uint32(length))
 	cost := n.matchLen.of(length, ps)
@@ -243,11 +218,11 @@ func (n *normal) matchCost(length int, dist, ps uint32) uint32 {
 func (n *normal) repChoice(i int, state uint8, ps uint32) uint32 {
 	switch i {
 	case 0:
-		return n.t.zero(n.IsRep0[state]) + n.t.one(n.IsRep0Long[state][ps])
+		return n.t.Zero(n.IsRep0[state]) + n.t.One(n.IsRep0Long[state][ps])
 	case 1:
-		return n.t.one(n.IsRep0[state]) + n.t.zero(n.IsRep1[state])
+		return n.t.One(n.IsRep0[state]) + n.t.Zero(n.IsRep1[state])
 	}
-	return n.t.one(n.IsRep0[state]) + n.t.one(n.IsRep1[state]) + n.t.bit(n.IsRep2[state], uint32(i-2))
+	return n.t.One(n.IsRep0[state]) + n.t.One(n.IsRep1[state]) + n.t.Bit(n.IsRep2[state], uint32(i-2))
 }
 
 // give queues a packet before those that are in the queue.
@@ -296,9 +271,9 @@ func (n *normal) parse() {
 		return
 	}
 	end := n.extend(1, max(longest, repLens[best]))
-	matchCost := n.t.one(n.IsMatch[state][ps])
-	repCost := matchCost + n.t.one(n.IsRep[state])
-	matchCost += n.t.zero(n.IsRep[state])
+	matchCost := n.t.One(n.IsMatch[state][ps])
+	repCost := matchCost + n.t.One(n.IsRep[state])
+	matchCost += n.t.Zero(n.IsRep[state])
 	offerMatches := func(from int) {
 		for l, i := from, 0; l <= longest; l++ {
 			for list[i].n < l {
@@ -345,7 +320,7 @@ func (n *normal) offer(to int, cost uint32, length int, dist uint32, extra int) 
 func (n *normal) extend(end, e int) int {
 	for end < e {
 		end++
-		n.nodes[end] = node{cost: infinity}
+		n.nodes[end] = node{cost: n.t.Infinity}
 	}
 	return end
 }
@@ -397,14 +372,14 @@ func (n *normal) steps(p, at, end int) int {
 	cur, back := data[q], data[q-int(reps[0])-1]
 	old := n.Engine < 114
 
-	litCost := cost + n.t.zero(n.IsMatch[state][ps]) + n.t.literal(n.literalAt(q), state, cur, back)
+	litCost := cost + n.t.Zero(n.IsMatch[state][ps]) + n.t.Literal(n.literalAt(q), state, cur, back)
 	next := &n.nodes[at+1]
 	won := n.offer(at+1, litCost, 1, isLiteral, 0)
-	matchCost := cost + n.t.one(n.IsMatch[state][ps])
-	repCost := matchCost + n.t.one(n.IsRep[state])
-	matchCost += n.t.zero(n.IsRep[state])
+	matchCost := cost + n.t.One(n.IsMatch[state][ps])
+	repCost := matchCost + n.t.One(n.IsRep[state])
+	matchCost += n.t.Zero(n.IsRep[state])
 	if cur == back && next.extra == 0 && next.dist != 0 {
-		short := repCost + n.t.zero(n.IsRep0[state]) + n.t.zero(n.IsRep0Long[state][ps])
+		short := repCost + n.t.Zero(n.IsRep0[state]) + n.t.Zero(n.IsRep0Long[state][ps])
 		if short < next.cost || short == next.cost && !old {
 			next.cost, next.len, next.dist = short, 1, 0
 		}
@@ -465,7 +440,7 @@ func (n *normal) steps(p, at, end int) int {
 // rep0Cost is that of a long rep 0 with all its bits.
 func (n *normal) rep0Cost(state uint8, pos uint32, length int) uint32 {
 	ps := pos & (posStates - 1)
-	return n.t.one(n.IsMatch[state][ps]) + n.t.one(n.IsRep[state]) + n.repChoice(0, state, ps) + n.repLen.of(length, ps)
+	return n.t.One(n.IsMatch[state][ps]) + n.t.One(n.IsRep[state]) + n.repChoice(0, state, ps) + n.repLen.of(length, ps)
 }
 
 // long offers a match of l bytes, a literal, and rep 0. total and state are those behind the
@@ -477,7 +452,7 @@ func (n *normal) long(q, at, end, l, full int, dist, item uint32, state uint8, t
 	}
 	data := n.encoder.data
 	pos := uint32(q + l - n.encoder.base)
-	total += n.t.zero(n.IsMatch[state][pos&(posStates-1)]) + n.t.matched(n.literalAt(q+l), data[q+l], data[q+l-int(dist)-1])
+	total += n.t.Zero(n.IsMatch[state][pos&(posStates-1)]) + n.t.Matched(n.literalAt(q+l), data[q+l], data[q+l-int(dist)-1])
 	total += n.rep0Cost(coder.AfterLiteral(state), pos+1, k)
 	end = n.extend(end, at+l+1+k)
 	n.offer(at+l+1+k, total, k, item, l+1)

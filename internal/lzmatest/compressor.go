@@ -26,6 +26,8 @@ type Compressor struct {
 	Args     []string // ORACLES in them is that directory
 	// Command says that Program is a usual one, that compresses its input to its output.
 	Command bool
+	// Fresh is for one whose output depends on what was in memory: it runs for each input.
+	Fresh bool
 }
 
 func (c Compressor) run(in Input) []byte { return c.Compress(nil, in.Data) }
@@ -37,6 +39,13 @@ func (c Compressor) ask(t testing.TB, all []Input) [][]byte {
 	}
 	if c.Command {
 		return command(t, all, filepath.Join(os.Getenv("LZMA_ORACLES"), c.Program), c.Args...)
+	}
+	if c.Fresh {
+		var outs [][]byte
+		for i := range all {
+			outs = append(outs, oracle(t, all[i:i+1], filepath.Join(os.Getenv("LZMA_ORACLES"), c.Program), c.Args...)...)
+		}
+		return outs
 	}
 	return oracle(t, all, filepath.Join(os.Getenv("LZMA_ORACLES"), c.Program), c.Args...)
 }

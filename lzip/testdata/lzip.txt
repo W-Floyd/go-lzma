@@ -1,0 +1,349 @@
+lzip-0.1-level=1 28a5a9061e cfe06224e2 2cd5a098e4 18e8c795d4 2d69bf3261 e374e79ea1 9114741f0f d4944efcba bb308e9d62 99a80064cc 84f2d1f276 33fb3f5d94 30987be69a fde4fb4378 74d90fb40e 787217ccf3
+lzip-0.1-level=6 4916f084cc 3e7a111398 20a9e4fc06 c78ebf00f3 a836a004aa 14dfa45d3c 40d86f9f87 11e9014a47 3f4e09ecfa 45bc520a31 9cd4a40c09 6defba68dc 9e18044f09 2222329503 1e1bccc442 2104b9262f
+lzip-0.1-level=9 ecf52eaefa b4038c4d88 f72af8b97f c234797214 c91a8e175d 8a4745a748 d50825bd0a 71907f3ae0 3feed9abb9 5359070ae0 23e1b0a88f 9c26b95483 11cad10a20 91ec580be8 d51795fc0a c981c5f741
+lzip-0.2-level=1 28a5a9061e 1c9f095373 066b0bc370 62e00d5073 2d69bf3261 e374e79ea1 acebfc961d e551430f05 bb308e9d62 99a80064cc 3de9b824c5 b095e82507 2fb63b39f4 4e1ef79b82 a9bf5076a2 53575813e8
+lzip-0.2-level=6 =lzip-0.1-level=6
+lzip-0.2-level=9 =lzip-0.1-level=9
+lzip-0.3-level=1 =lzip-0.2-level=1
+lzip-0.3-level=6 =lzip-0.1-level=6
+lzip-0.3-level=9 =lzip-0.1-level=9
+lzip-0.4-level=1 =lzip-0.2-level=1
+lzip-0.4-level=6 =lzip-0.1-level=6
+lzip-0.4-level=9 =lzip-0.1-level=9
+lzip-0.5-level=1 =lzip-0.2-level=1
+lzip-0.5-level=6 =lzip-0.1-level=6
+lzip-0.5-level=9 ecf52eaefa 03dda5d49b daec514a34 dc0b6d74ea c91a8e175d 8a4745a748 5d9b29c688 71907f3ae0 3feed9abb9 5359070ae0 23e1b0a88f aaf2ceb11c 64cf406599 91ec580be8 3a2a99f7de 6443c26aeb
+lzip-1.0-level=1 =lzip-0.2-level=1
+lzip-1.0-level=6 =lzip-0.1-level=6
+lzip-1.0-level=9 =lzip-0.5-level=9
+lzip-1.1-level=1 =lzip-0.2-level=1
+lzip-1.1-level=6 =lzip-0.1-level=6
+lzip-1.1-level=9 =lzip-0.5-level=9
+lzip-1.2-level=1 294299017c ba52673aab 066b0bc370 62e00d5073 9b6e00a469 e374e79ea1 acebfc961d e551430f05 bb308e9d62 99a80064cc 3de9b824c5 69dbd8fec9 2fb63b39f4 505cc74fad a9bf5076a2 52ba174752
+lzip-1.2-level=6 de4b27bc84 45a27b791f 20a9e4fc06 c78ebf00f3 fce2e112e3 14dfa45d3c 40d86f9f87 11e9014a47 3f4e09ecfa 45bc520a31 9cd4a40c09 ef8049fee4 9e18044f09 b4eb6b89d9 1e1bccc442 b5d709f213
+lzip-1.2-level=9 91cbf1dc7d 4dac8bada4 daec514a34 dc0b6d74ea 203c769305 8a4745a748 5d9b29c688 71907f3ae0 3feed9abb9 5359070ae0 23e1b0a88f 634af12f96 64cf406599 29d6ce87ba 3a2a99f7de d531086abf
+lzip-1.3-level=1 9aa38d98e2 dbc5879e3c 9ecf3c0ead 507fa4273b d1cbc47db4 23d7953f9f 614a40c366 5c4186d7b2 cadedbff3a 4bb631d3ce bbda6a9f04 62e89878b8 19262a7139 33ceedae4f 8426f53586 f969b86111
+lzip-1.3-level=6 9aa38d98e2 ed7eb5a5df 6f15fef2b9 d61a436b0c d1cbc47db4 23d7953f9f 8032276835 0bed784ac1 cadedbff3a 4bb631d3ce 7383fed9d8 f2dac7cd1b 06c993bfae bcec84f9b9 260cd705ee c0370d6f26
+lzip-1.3-level=9 9aa38d98e2 c749a3439b 428f11077b aa396ef317 d1cbc47db4 23d7953f9f 7ef216b170 0bed784ac1 cadedbff3a 4bb631d3ce 7383fed9d8 4d68b61799 93568cf7ca 97f57e4784 85699dfcaf 165b08d5d4
+lzip-1.4-level=1 e9560dbccb 53e19aeada 4b13fdd447 f6770f8bc8 afd34ea056 71261f8773 37290bea7a a09b2f9676 4f91477c0d 2b55e351e8 397f033f9f f60892dd20 555093944b 0778999e41 7bb1fc6491 d99c78fcf0
+lzip-1.4-level=6 e9560dbccb 03bbc1e9fb 3e166c8e84 c72977a98c afd34ea056 71261f8773 8a69e9f402 6697f60f53 4f91477c0d 2b55e351e8 3a056ebefe 7f11b5bd59 ef35bb3d3a 1925c021f5 809464e3cf e72f7822c9
+lzip-1.4-level=9 e9560dbccb 13784a35b5 b1d14567fd a62bff4b3a afd34ea056 71261f8773 5dbb1d9b11 6697f60f53 4f91477c0d 2b55e351e8 3a056ebefe c2e7dac0ed 25f178a818 461ad435fe 6b9cfeb88f 98111577f1
+lzip-1.5-level=1 3ab2669a91 7dc65a3cff 8663d96919 c63b212dc5 4a0e9df7fb 32f567e4b6 eac2fb3937 bba325c948 c46370cefb 4de379e5e4 15a81861a7 c4c451b3e8 1c2e888059 54aeefca48 327cd63c41 1b583f1b31
+lzip-1.5-level=6 3ab2669a91 dec8e3953a 1204c4fd06 c411821876 4a0e9df7fb 32f567e4b6 51ee387598 432c10c109 c46370cefb 4de379e5e4 db37ded2e5 571402fe2d a6b55d4a6b 4d6687d84e 6f9856c2a6 61d41919b3
+lzip-1.5-level=9 3ab2669a91 cf3a254f22 6c730da95c 40fb4e9271 4a0e9df7fb 32f567e4b6 7edb7e2036 432c10c109 c46370cefb 4de379e5e4 db37ded2e5 67b3b7b1b2 00a4d45b93 165019b3a6 c37d9a9e60 c1e9608bdb
+lzip-1.7-level=1 =lzip-1.5-level=1
+lzip-1.7-level=6 =lzip-1.5-level=6
+lzip-1.7-level=9 =lzip-1.5-level=9
+lzip-1.8-level=1 =lzip-1.5-level=1
+lzip-1.8-level=6 =lzip-1.5-level=6
+lzip-1.8-level=9 =lzip-1.5-level=9
+lzip-1.9-level=1 =lzip-1.5-level=1
+lzip-1.9-level=6 =lzip-1.5-level=6
+lzip-1.9-level=9 =lzip-1.5-level=9
+lzip-1.10-level=1 =lzip-1.5-level=1
+lzip-1.10-level=6 =lzip-1.5-level=6
+lzip-1.10-level=9 =lzip-1.5-level=9
+lzip-1.11-level=1 3ab2669a91 c92b2af003 d74a0ffaaf b083413ec7 05fc355f63 32f567e4b6 57f66cf320 ba55d81e44 c46370cefb 4de379e5e4 f0d3a51329 53931ee282 370ebaf297 46350ffd9e 6c5d771471 92bb97e979
+lzip-1.11-level=6 3ab2669a91 861a8a7f3e 26366114eb 554042cf5c 4a0e9df7fb 32f567e4b6 c8e4f12fd1 50106a034a c46370cefb 4de379e5e4 c485e3dd07 f81e917009 6162b92253 6e6924a0c0 fc3c0b54bb 59e28b4bf4
+lzip-1.11-level=9 3ab2669a91 cf3a254f22 6c730da95c 40fb4e9271 4a0e9df7fb 32f567e4b6 7edb7e2036 432c10c109 c46370cefb 4de379e5e4 db37ded2e5 67b3b7b1b2 00a4d45b93 165019b3a6 c37d9a9e60 ec40f6a0a8
+lzip-1.12-level=1 =lzip-1.11-level=1
+lzip-1.12-level=6 3ab2669a91 861a8a7f3e 26366114eb 554042cf5c 4a0e9df7fb 32f567e4b6 c8e4f12fd1 50106a034a c46370cefb 4de379e5e4 0f74d01634 f81e917009 6162b92253 f7080329c9 96d1cbf973 beb2c9b09d
+lzip-1.12-level=9 3ab2669a91 cf3a254f22 6c730da95c 40fb4e9271 4a0e9df7fb 32f567e4b6 7edb7e2036 432c10c109 c46370cefb 4de379e5e4 db37ded2e5 cdf61a6e11 3db634251a 165019b3a6 c37d9a9e60 ec40f6a0a8
+lzip-1.13-level=1 =lzip-1.11-level=1
+lzip-1.13-level=6 =lzip-1.12-level=6
+lzip-1.13-level=9 =lzip-1.12-level=9
+lzip-1.14-level=1 3ab2669a91 de85b5b5d1 0926768faf 9cbf49bcaa d1974f1a5e 974c0aace1 57f66cf320 6bc3e62c3e 9df1bbc24e 4de379e5e4 c6b28ed6f0 bb1d82b8d2 8de7663cfa 46350ffd9e 235213bdf6 b2ff3f0e85
+lzip-1.14-level=6 3ab2669a91 f00ba72c9b 6ecd49fc08 be4aaa02a3 4b3a78f748 974c0aace1 c8e4f12fd1 b5e0d3fe30 9df1bbc24e 4de379e5e4 0dbb9484c0 8686cff147 a2e73d43f4 21367c7957 9a3cc6ac54 296cb4f50f
+lzip-1.14-level=9 3ab2669a91 4e24725b00 bc07352da0 dbe5ca7846 4b3a78f748 974c0aace1 7edb7e2036 0fa49b4859 9df1bbc24e 4de379e5e4 0dbb9484c0 5906682e8c 8793ec1588 5998a34bc7 9d43ad3d54 e8f47cefa6
+lzip-1.15-level=1 =lzip-1.14-level=1
+lzip-1.15-level=6 =lzip-1.14-level=6
+lzip-1.15-level=9 =lzip-1.14-level=9
+lzip-1.16-level=1 3ab2669a91 de85b5b5d1 781df7608d 6dda161b38 d1974f1a5e 974c0aace1 57f66cf320 1c3a67afe4 9df1bbc24e 4de379e5e4 c6b28ed6f0 182e862171 cf632d701c 46350ffd9e 8315662001 2c2ad8b4de
+lzip-1.16-level=6 3ab2669a91 3802cd03e3 44591493c9 01ac4e24f0 bf3fd38684 feb61258db 3d130ed64c 94714ce342 9df1bbc24e 4de379e5e4 0dbb9484c0 decb48f7c9 39fc7f34c2 8023be1aae e802bfde2d e1b26a1057
+lzip-1.16-level=9 3ab2669a91 3802cd03e3 44591493c9 01ac4e24f0 bf3fd38684 feb61258db 564bcbb469 7e5fd38598 9df1bbc24e 4de379e5e4 0dbb9484c0 4b5382ffdc 0386212f47 ad0289ccef 0c00d413c8 de14ff2698
+lzip-1.17-level=1 =lzip-1.16-level=1
+lzip-1.17-level=6 =lzip-1.16-level=6
+lzip-1.17-level=9 =lzip-1.16-level=9
+lzip-1.18-level=1 =lzip-1.16-level=1
+lzip-1.18-level=6 =lzip-1.16-level=6
+lzip-1.18-level=9 =lzip-1.16-level=9
+lzip-1.19-level=1 =lzip-1.16-level=1
+lzip-1.19-level=6 =lzip-1.16-level=6
+lzip-1.19-level=9 =lzip-1.16-level=9
+lzip-1.20-level=1 =lzip-1.16-level=1
+lzip-1.20-level=6 =lzip-1.16-level=6
+lzip-1.20-level=9 =lzip-1.16-level=9
+lzip-1.21-level=1 =lzip-1.16-level=1
+lzip-1.21-level=6 =lzip-1.16-level=6
+lzip-1.21-level=9 =lzip-1.16-level=9
+lzip-1.22-level=1 =lzip-1.16-level=1
+lzip-1.22-level=6 =lzip-1.16-level=6
+lzip-1.22-level=9 =lzip-1.16-level=9
+lzip-1.23-level=1 =lzip-1.16-level=1
+lzip-1.23-level=6 =lzip-1.16-level=6
+lzip-1.23-level=9 =lzip-1.16-level=9
+lzip-1.24-level=1 =lzip-1.16-level=1
+lzip-1.24-level=6 =lzip-1.16-level=6
+lzip-1.24-level=9 =lzip-1.16-level=9
+lzip-1.25-level=1 =lzip-1.16-level=1
+lzip-1.25-level=6 =lzip-1.16-level=6
+lzip-1.25-level=9 =lzip-1.16-level=9
+lzip-1.26-level=1 =lzip-1.16-level=1
+lzip-1.26-level=6 =lzip-1.16-level=6
+lzip-1.26-level=9 =lzip-1.16-level=9
+clzip-1.0-level=1 =lzip-1.5-level=1
+clzip-1.0-level=6 =lzip-1.5-level=6
+clzip-1.0-level=9 =lzip-1.5-level=9
+clzip-1.1-level=1 =lzip-1.11-level=1
+clzip-1.1-level=6 =lzip-1.11-level=6
+clzip-1.1-level=9 =lzip-1.11-level=9
+clzip-1.2-level=1 =lzip-1.11-level=1
+clzip-1.2-level=6 =lzip-1.12-level=6
+clzip-1.2-level=9 =lzip-1.12-level=9
+clzip-1.3-level=1 =lzip-1.11-level=1
+clzip-1.3-level=6 =lzip-1.12-level=6
+clzip-1.3-level=9 =lzip-1.12-level=9
+clzip-1.4-level=1 =lzip-1.14-level=1
+clzip-1.4-level=6 =lzip-1.14-level=6
+clzip-1.4-level=9 =lzip-1.14-level=9
+clzip-1.5-level=1 =lzip-1.14-level=1
+clzip-1.5-level=6 =lzip-1.14-level=6
+clzip-1.5-level=9 =lzip-1.14-level=9
+clzip-1.6-level=1 =lzip-1.16-level=1
+clzip-1.6-level=6 =lzip-1.16-level=6
+clzip-1.6-level=9 =lzip-1.16-level=9
+clzip-1.7-level=1 =lzip-1.16-level=1
+clzip-1.7-level=6 =lzip-1.16-level=6
+clzip-1.7-level=9 =lzip-1.16-level=9
+clzip-1.8-level=1 =lzip-1.16-level=1
+clzip-1.8-level=6 =lzip-1.16-level=6
+clzip-1.8-level=9 =lzip-1.16-level=9
+clzip-1.9-level=1 =lzip-1.16-level=1
+clzip-1.9-level=6 =lzip-1.16-level=6
+clzip-1.9-level=9 =lzip-1.16-level=9
+clzip-1.10-level=1 =lzip-1.16-level=1
+clzip-1.10-level=6 =lzip-1.16-level=6
+clzip-1.10-level=9 =lzip-1.16-level=9
+clzip-1.11-level=1 =lzip-1.16-level=1
+clzip-1.11-level=6 =lzip-1.16-level=6
+clzip-1.11-level=9 =lzip-1.16-level=9
+clzip-1.12-level=1 =lzip-1.16-level=1
+clzip-1.12-level=6 =lzip-1.16-level=6
+clzip-1.12-level=9 =lzip-1.16-level=9
+clzip-1.13-level=1 =lzip-1.16-level=1
+clzip-1.13-level=6 =lzip-1.16-level=6
+clzip-1.13-level=9 =lzip-1.16-level=9
+clzip-1.14-level=1 =lzip-1.16-level=1
+clzip-1.14-level=6 =lzip-1.16-level=6
+clzip-1.14-level=9 =lzip-1.16-level=9
+clzip-1.15-level=1 =lzip-1.16-level=1
+clzip-1.15-level=6 =lzip-1.16-level=6
+clzip-1.15-level=9 =lzip-1.16-level=9
+clzip-1.16-level=1 =lzip-1.16-level=1
+clzip-1.16-level=6 =lzip-1.16-level=6
+clzip-1.16-level=9 =lzip-1.16-level=9
+minilzip-0.1-level=1 fd5909014a da924b2585 6677fb2d82 550d88654b fde3dad455 7411258a8b a138a3df93 99e70e7c56 c64ddf5681 cbf3f21c08 612e246706 99bd21e17d f61429a846 58969d4a36 315d2b7347 05b0a86677
+minilzip-0.1-level=6 e5d9fa5935 11e0577f0a 2d3aa3d578 f9acb68802 5bab7b488d 85d165b34a 0595f6398a 6da222c415 35610f8105 0b8ae95e0f cf86b99343 964b93e417 ab984075e9 804760bfa4 a2d7ed1b6f 69aafea61e
+minilzip-0.1-level=9 41eb67b511 e03fe0d8ff dfa73b6b8d f62b0ed63b cff99500cb 59aa2dbae4 26c37388eb d70f8dff89 9bfa8bf364 4e3bbe9888 035e184c8f df29cad09f 8143510454 eac5af5aae 8c6842718d f2c6fa5744
+minilzip-0.2-level=1 =minilzip-0.1-level=1
+minilzip-0.2-level=6 =minilzip-0.1-level=6
+minilzip-0.2-level=9 =minilzip-0.1-level=9
+minilzip-0.3-level=1 =minilzip-0.1-level=1
+minilzip-0.3-level=6 =minilzip-0.1-level=6
+minilzip-0.3-level=9 =minilzip-0.1-level=9
+minilzip-0.4-level=1 4ab649ec34 2653648815 10cf83282b d9f15ecd54 c6c6e971d5 29e5eb9ddd 1ea4b4731c cf9182656d eb2b51f1e4 c8a496f3ad 02cf1abe46 0e383f67c6 748b5b00ef 152e58f6d8 664380c12d dbb3cb0551
+minilzip-0.4-level=6 =minilzip-0.1-level=6
+minilzip-0.4-level=9 =minilzip-0.1-level=9
+minilzip-0.5-level=1 =minilzip-0.4-level=1
+minilzip-0.5-level=6 =minilzip-0.1-level=6
+minilzip-0.5-level=9 =minilzip-0.1-level=9
+minilzip-0.6-level=1 =minilzip-0.4-level=1
+minilzip-0.6-level=6 =minilzip-0.1-level=6
+minilzip-0.6-level=9 =minilzip-0.1-level=9
+minilzip-0.7-level=1 =minilzip-0.4-level=1
+minilzip-0.7-level=6 =minilzip-0.1-level=6
+minilzip-0.7-level=9 =minilzip-0.1-level=9
+minilzip-0.8-level=1 =minilzip-0.4-level=1
+minilzip-0.8-level=6 =minilzip-0.1-level=6
+minilzip-0.8-level=9 =minilzip-0.1-level=9
+minilzip-0.9-level=1 =minilzip-0.4-level=1
+minilzip-0.9-level=6 =minilzip-0.1-level=6
+minilzip-0.9-level=9 =minilzip-0.1-level=9
+minilzip-1.0-level=1 =minilzip-0.4-level=1
+minilzip-1.0-level=6 =minilzip-0.1-level=6
+minilzip-1.0-level=9 =minilzip-0.1-level=9
+minilzip-1.1-level=1 4ab649ec34 782f67a523 591f60d722 d258475b6c 3710baa37c 29e5eb9ddd b285380c54 a8a6ce5cf8 eb2b51f1e4 c8a496f3ad 499a309042 db11c5b485 9d31df0ced b532dedd8b 5bdcefc2bb 0aa60814b8
+minilzip-1.1-level=6 e5d9fa5935 25d42d5d32 c6ad94d09e cf3308d5c4 5bab7b488d 85d165b34a dd25a75688 f0b552b8ec 35610f8105 0b8ae95e0f 1441f3d362 94b67b54d2 c84e9a22bc a163536350 3863dbca52 c1ffb5325a
+minilzip-1.1-level=9 41eb67b511 e03fe0d8ff dfa73b6b8d f62b0ed63b cff99500cb 59aa2dbae4 26c37388eb d70f8dff89 9bfa8bf364 4e3bbe9888 035e184c8f df29cad09f 8143510454 eac5af5aae 8c6842718d 50104521ff
+minilzip-1.2-level=1 =minilzip-1.1-level=1
+minilzip-1.2-level=6 e5d9fa5935 25d42d5d32 c6ad94d09e cf3308d5c4 5bab7b488d 85d165b34a dd25a75688 f0b552b8ec 35610f8105 0b8ae95e0f e9e0aa68d2 94b67b54d2 c84e9a22bc f7af962eb6 988fa2c68d a5db147720
+minilzip-1.2-level=9 41eb67b511 e03fe0d8ff dfa73b6b8d f62b0ed63b cff99500cb 59aa2dbae4 26c37388eb d70f8dff89 9bfa8bf364 4e3bbe9888 035e184c8f ee205544bf 58ad1d8538 eac5af5aae 8c6842718d 50104521ff
+minilzip-1.3-level=1 =minilzip-1.1-level=1
+minilzip-1.3-level=6 =minilzip-1.2-level=6
+minilzip-1.3-level=9 =minilzip-1.2-level=9
+minilzip-1.4-level=1 4ab649ec34 9adb111d3c 925429a009 bc01cf7484 875dc9776f ad602fd4d6 b285380c54 c959881b19 cbbe97568c c8a496f3ad 59facc1296 36e8de0094 1a7d3a836b b532dedd8b 8859827dca 2b01e78eed
+minilzip-1.4-level=6 e5d9fa5935 369aa31f2b 4a21032f1b d56fd93e62 760ecdea65 c0611b6027 dd25a75688 b93b976d7b 941c23402c 0b8ae95e0f 0b2424fb58 3b367daa8e b05cbe88e6 091a320f5a df741cf589 d35427eac6
+minilzip-1.4-level=9 41eb67b511 4d61aec7d8 a98ae620ef 50be789ced eb82e02760 53afc929f6 26c37388eb f4b0bc72a7 c3f1df011f 4e3bbe9888 4df277affe 5c9c91df51 2b1bd96a6a 63eff1f7e2 5ebc90cd3f 524a955245
+minilzip-1.5-level=1 =minilzip-1.4-level=1
+minilzip-1.5-level=6 =minilzip-1.4-level=6
+minilzip-1.5-level=9 =minilzip-1.4-level=9
+minilzip-1.6-level=1 4ab649ec34 9adb111d3c bf719595c1 5ea77d83df 875dc9776f ad602fd4d6 b285380c54 dbc4b1111e cbbe97568c c8a496f3ad 59facc1296 3932c0c45e 7675fb7505 b532dedd8b 7e0cbeae1e 3c9db2da7f
+minilzip-1.6-level=6 e5d9fa5935 897c368869 044cbff27b 966a2e6a1e e02a915703 573b5ded93 352221b780 d340c1ffa3 941c23402c 0b8ae95e0f 0b2424fb58 5c6a00f85e 25ef19dc48 a5cd573f3a 9f3aca58ce c431d202e2
+minilzip-1.6-level=9 41eb67b511 14cc801900 c1bb42bda4 f19d8dbafb 7a1f01c3e2 e12504ce8f 6c18327632 3e0f03163f c3f1df011f 4e3bbe9888 4df277affe ae4d1e6220 c7fd136673 588ef89398 054c9d2358 fc0cb23e02
+minilzip-1.7-level=1 =lzip-1.16-level=1
+minilzip-1.7-level=6 =lzip-1.16-level=6
+minilzip-1.7-level=9 =lzip-1.16-level=9
+minilzip-1.8-level=1 =lzip-1.16-level=1
+minilzip-1.8-level=6 =lzip-1.16-level=6
+minilzip-1.8-level=9 =lzip-1.16-level=9
+minilzip-1.9-level=1 =lzip-1.16-level=1
+minilzip-1.9-level=6 =lzip-1.16-level=6
+minilzip-1.9-level=9 =lzip-1.16-level=9
+minilzip-1.10-level=1 =lzip-1.16-level=1
+minilzip-1.10-level=6 =lzip-1.16-level=6
+minilzip-1.10-level=9 =lzip-1.16-level=9
+minilzip-1.11-level=1 =lzip-1.16-level=1
+minilzip-1.11-level=6 =lzip-1.16-level=6
+minilzip-1.11-level=9 =lzip-1.16-level=9
+minilzip-1.12-level=1 =lzip-1.16-level=1
+minilzip-1.12-level=6 =lzip-1.16-level=6
+minilzip-1.12-level=9 =lzip-1.16-level=9
+minilzip-1.13-level=1 =lzip-1.16-level=1
+minilzip-1.13-level=6 =lzip-1.16-level=6
+minilzip-1.13-level=9 =lzip-1.16-level=9
+minilzip-1.14-level=1 =lzip-1.16-level=1
+minilzip-1.14-level=6 =lzip-1.16-level=6
+minilzip-1.14-level=9 =lzip-1.16-level=9
+minilzip-1.15-level=1 =lzip-1.16-level=1
+minilzip-1.15-level=6 =lzip-1.16-level=6
+minilzip-1.15-level=9 =lzip-1.16-level=9
+minilzip-1.16-level=1 =lzip-1.16-level=1
+minilzip-1.16-level=6 =lzip-1.16-level=6
+minilzip-1.16-level=9 =lzip-1.16-level=9
+plzip-0.1-level=1 =minilzip-0.4-level=1
+plzip-0.1-level=6 =minilzip-0.1-level=6
+plzip-0.1-level=9 =minilzip-0.1-level=9
+plzip-0.2-level=1 =minilzip-0.4-level=1
+plzip-0.2-level=6 =minilzip-0.1-level=6
+plzip-0.2-level=9 =minilzip-0.1-level=9
+plzip-0.3-level=1 =lzip-1.5-level=1
+plzip-0.3-level=6 =lzip-1.5-level=6
+plzip-0.3-level=9 =lzip-1.5-level=9
+plzip-0.4-level=1 =lzip-1.5-level=1
+plzip-0.4-level=6 =lzip-1.5-level=6
+plzip-0.4-level=9 =lzip-1.5-level=9
+plzip-0.5-level=1 =lzip-1.5-level=1
+plzip-0.5-level=6 =lzip-1.5-level=6
+plzip-0.5-level=9 =lzip-1.5-level=9
+plzip-0.6-level=1 =lzip-1.5-level=1
+plzip-0.6-level=6 =lzip-1.5-level=6
+plzip-0.6-level=9 =lzip-1.5-level=9
+plzip-0.7-level=1 3ab2669a91 c92b2af003 d74a0ffaaf 50566b05f5 05fc355f63 32f567e4b6 57f66cf320 ba55d81e44 c46370cefb 4de379e5e4 f0d3a51329 8daf3d78cf 370ebaf297 46350ffd9e 200cba462d 92bb97e979
+plzip-0.7-level=6 =lzip-1.11-level=6
+plzip-0.7-level=9 =lzip-1.5-level=9
+plzip-0.8-level=1 =lzip-1.11-level=1
+plzip-0.8-level=6 =lzip-1.12-level=6
+plzip-0.8-level=9 =lzip-1.12-level=9
+plzip-0.9-level=1 =lzip-1.11-level=1
+plzip-0.9-level=6 =lzip-1.12-level=6
+plzip-0.9-level=9 =lzip-1.12-level=9
+plzip-1.0-level=1 =lzip-1.14-level=1
+plzip-1.0-level=6 =lzip-1.14-level=6
+plzip-1.0-level=9 =lzip-1.14-level=9
+plzip-1.1-level=1 =lzip-1.14-level=1
+plzip-1.1-level=6 =lzip-1.14-level=6
+plzip-1.1-level=9 =lzip-1.14-level=9
+plzip-1.2-level=1 =lzip-1.16-level=1
+plzip-1.2-level=6 =lzip-1.16-level=6
+plzip-1.2-level=9 =lzip-1.16-level=9
+plzip-1.3-level=1 =lzip-1.16-level=1
+plzip-1.3-level=6 =lzip-1.16-level=6
+plzip-1.3-level=9 =lzip-1.16-level=9
+plzip-1.4-level=1 =lzip-1.16-level=1
+plzip-1.4-level=6 =lzip-1.16-level=6
+plzip-1.4-level=9 =lzip-1.16-level=9
+plzip-1.5-level=1 =lzip-1.16-level=1
+plzip-1.5-level=6 =lzip-1.16-level=6
+plzip-1.5-level=9 =lzip-1.16-level=9
+plzip-1.6-level=1 =lzip-1.16-level=1
+plzip-1.6-level=6 =lzip-1.16-level=6
+plzip-1.6-level=9 =lzip-1.16-level=9
+plzip-1.7-level=1 =lzip-1.16-level=1
+plzip-1.7-level=6 =lzip-1.16-level=6
+plzip-1.7-level=9 =lzip-1.16-level=9
+plzip-1.8-level=1 =lzip-1.16-level=1
+plzip-1.8-level=6 =lzip-1.16-level=6
+plzip-1.8-level=9 =lzip-1.16-level=9
+plzip-1.9-level=1 =lzip-1.16-level=1
+plzip-1.9-level=6 =lzip-1.16-level=6
+plzip-1.9-level=9 =lzip-1.16-level=9
+plzip-1.10-level=1 =lzip-1.16-level=1
+plzip-1.10-level=6 =lzip-1.16-level=6
+plzip-1.10-level=9 =lzip-1.16-level=9
+plzip-1.11-level=1 =lzip-1.16-level=1
+plzip-1.11-level=6 =lzip-1.16-level=6
+plzip-1.11-level=9 =lzip-1.16-level=9
+plzip-1.12-level=1 =lzip-1.16-level=1
+plzip-1.12-level=6 =lzip-1.16-level=6
+plzip-1.12-level=9 =lzip-1.16-level=9
+plzip-1.13-level=1 =lzip-1.16-level=1
+plzip-1.13-level=6 =lzip-1.16-level=6
+plzip-1.13-level=9 =lzip-1.16-level=9
+lzip-1.11-level=0 3ab2669a91 0ae2e5b93c a5b86ac3d7 f3e17d2506 5012f1ee68 aeaeaa489c 3ce9fa751a 814f0a10bf 783d171202 752ef3c49e 4b29f925d7 45e559900b 38f093ce5e 9f696a6a4d d4389077c7 468d497957
+lzip-1.12-level=0 3ab2669a91 73c52e6c53 4b71480a4d f71d6986f7 5012f1ee68 aeaeaa489c 3ce9fa751a 814f0a10bf 783d171202 752ef3c49e 4b29f925d7 673349a99b 7b857bef89 d8b30e835b ffbb12670a 0c8fdc30b9
+lzip-1.13-level=0 =lzip-1.12-level=0
+lzip-1.14-level=0 3ab2669a91 73c52e6c53 4b71480a4d e77e0d3261 e6643c9fd7 562214eaaf 3ce9fa751a 814f0a10bf b8cc14675b 282b08a481 4b29f925d7 1d354310e8 7b857bef89 d8b30e835b ffbb12670a 0c8fdc30b9
+lzip-1.15-level=0 =lzip-1.14-level=0
+lzip-1.16-level=0 3ab2669a91 36244bdb7a 66ad44708e a90cb55d1f 89c2e85d51 562214eaaf 5a0b004d3b 4911f7a66b 80f9e23493 54fab93f50 34b13ea75b 332cf62b7f ab6403da5b f6601c99c6 e87f6e100b a5d150829e
+lzip-1.17-level=0 =lzip-1.16-level=0
+lzip-1.18-level=0 =lzip-1.16-level=0
+lzip-1.19-level=0 =lzip-1.16-level=0
+lzip-1.20-level=0 =lzip-1.16-level=0
+lzip-1.21-level=0 =lzip-1.16-level=0
+lzip-1.22-level=0 =lzip-1.16-level=0
+lzip-1.23-level=0 =lzip-1.16-level=0
+lzip-1.24-level=0 =lzip-1.16-level=0
+lzip-1.25-level=0 =lzip-1.16-level=0
+lzip-1.26-level=0 =lzip-1.16-level=0
+clzip-1.2-level=0 =lzip-1.11-level=1
+clzip-1.3-level=0 =lzip-1.11-level=1
+clzip-1.4-level=0 =lzip-1.14-level=1
+clzip-1.5-level=0 =lzip-1.14-level=1
+clzip-1.6-level=0 =lzip-1.16-level=1
+clzip-1.7-level=0 =lzip-1.16-level=0
+clzip-1.8-level=0 =lzip-1.16-level=0
+clzip-1.9-level=0 =lzip-1.16-level=0
+clzip-1.10-level=0 =lzip-1.16-level=0
+clzip-1.11-level=0 =lzip-1.16-level=0
+clzip-1.12-level=0 =lzip-1.16-level=0
+clzip-1.13-level=0 =lzip-1.16-level=0
+clzip-1.14-level=0 =lzip-1.16-level=0
+clzip-1.15-level=0 =lzip-1.16-level=0
+clzip-1.16-level=0 =lzip-1.16-level=0
+minilzip-1.2-level=0 =minilzip-1.1-level=1
+minilzip-1.3-level=0 =minilzip-1.1-level=1
+minilzip-1.4-level=0 =minilzip-1.4-level=1
+minilzip-1.5-level=0 =minilzip-1.4-level=1
+minilzip-1.6-level=0 =minilzip-1.6-level=1
+minilzip-1.7-level=0 =lzip-1.16-level=0
+minilzip-1.8-level=0 =lzip-1.16-level=0
+minilzip-1.9-level=0 =lzip-1.16-level=0
+minilzip-1.10-level=0 =lzip-1.16-level=0
+minilzip-1.11-level=0 =lzip-1.16-level=0
+minilzip-1.12-level=0 =lzip-1.16-level=0
+minilzip-1.13-level=0 =lzip-1.16-level=0
+minilzip-1.14-level=0 =lzip-1.16-level=0
+minilzip-1.15-level=0 =lzip-1.16-level=0
+minilzip-1.16-level=0 =lzip-1.16-level=0
+plzip-1.2-level=0 =lzip-1.16-level=1
+plzip-1.3-level=0 =lzip-1.16-level=1
+plzip-1.4-level=0 =lzip-1.16-level=0
+plzip-1.5-level=0 =lzip-1.16-level=0
+plzip-1.6-level=0 =lzip-1.16-level=0
+plzip-1.7-level=0 =lzip-1.16-level=0
+plzip-1.8-level=0 =lzip-1.16-level=0
+plzip-1.9-level=0 =lzip-1.16-level=0
+plzip-1.10-level=0 =lzip-1.16-level=0
+plzip-1.11-level=0 =lzip-1.16-level=0
+plzip-1.12-level=0 =lzip-1.16-level=0
+plzip-1.13-level=0 =lzip-1.16-level=0

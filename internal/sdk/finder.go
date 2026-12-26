@@ -42,6 +42,9 @@ type finder struct {
 	at   int // pos modulo ring
 
 	list []pair
+
+	oldRules bool // before 4.49
+	window   *window
 }
 
 // spread is a mask for the bits up to the highest of x.
@@ -76,6 +79,7 @@ func newFinder(data []byte, o Options) *finder {
 	if o.Release >= 2103 && (o.Dict == 2<<30 || o.Dict == 3<<30) {
 		f.dict--
 	}
+	f.oldRules = o.Release < 449
 	size := o.Dict
 	if o.Release >= 1701 && o.DataSize >= 0 {
 		size = uint32(min(int64(size), o.DataSize))
@@ -112,6 +116,9 @@ func newFinder(data []byte, o Options) *finder {
 
 func (f *finder) step() {
 	f.pos++
+	if f.window != nil {
+		f.window.step(f.pos)
+	}
 	if f.at++; f.at == f.ring {
 		f.at = 0
 	}
@@ -181,6 +188,10 @@ func (f *finder) find() (list []pair, longest int) {
 	list = f.list[:0]
 	if f.threaded {
 		list = f.findThreaded(avail, limit)
+	} else if f.oldRules {
+		if avail >= max(f.hashed, 3) {
+			list = f.findOld(limit)
+		}
 	} else if limit >= f.hashed {
 		list = f.findSingle(limit)
 	}
@@ -226,6 +237,39 @@ func (f *finder) findSingle(limit int) []pair {
 			f.insert(q, limit)
 			return list
 		}
+	}
+	if f.tree {
+		return f.descend(q, limit, best, list)
+	}
+	return f.chain(q, limit, best, list)
+}
+
+// findOld is findSingle of 4.34 to 4.43.
+func (f *finder) findOld(limit int) []pair {
+	list := f.list[:0]
+	cur := f.data[f.pos:]
+	q2, q3 := f.near(limit)
+	q := f.enter()
+	best, r := 1, uint32(0)
+	if f.hashed == 2 {
+		if f.reaches(q) && f.data[q+1] != cur[2] {
+			list = append(list, pair{2, uint32(f.pos) - q})
+			best = 2
+		}
+	} else if f.reaches(q2) && f.data[q2-1] == cur[0] {
+		list = append(list, pair{2, uint32(f.pos) - q2})
+		best, r = 2, q2
+	}
+	if f.reaches(q3) && f.data[q3-1] == cur[0] {
+		if q3 == q2 {
+			list = list[:0]
+		}
+		list = append(list, pair{3, uint32(f.pos) - q3})
+		best, r = 3, q3
+	}
+	if r != 0 && r == q {
+		list = list[:len(list)-1]
+		best = 1
 	}
 	if f.tree {
 		return f.descend(q, limit, best, list)
@@ -287,7 +331,7 @@ func (f *finder) skip(n int) {
 		if f.threaded || avail >= f.hashed {
 			f.near(avail)
 		}
-		if avail >= f.hashed {
+		if avail >= f.hashed && !(f.oldRules && avail < 3) {
 			f.insert(f.enter(), min(f.fb, avail))
 		}
 		f.step()
