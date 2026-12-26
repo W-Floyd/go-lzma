@@ -1,0 +1,267 @@
+// Copyright (c) 2026 William Floyd
+// SPDX-License-Identifier: MIT
+
+// Package liblzma makes the LZMA and LZMA2 that the library of XZ Utils makes. See
+// lzma/SPEC-XZ.md.
+package liblzma
+
+import (
+	"github.com/W-Floyd/go-lzma/internal/coder"
+)
+
+// Options are those of the library after normalization, so none of them is a default.
+type Options struct {
+	Props  coder.Props
+	Dict   uint32
+	Normal bool // mode
+	Finder Finder
+	Nice   int
+	Depth  int
+
+	OneByte  bool // fast mode as in 5.1.4beta and 5.2.0
+	Overflow bool // stored chunks as up to 5.8.4
+}
+
+// encoder is what LZMA and LZMA2 have in common.
+type encoder struct {
+	coder.Encoder
+	Options
+	*finder
+	target *coder.Target
+	p      int // what is coded; pos is ahead of it
+
+	matches []pair // at p, if pos is p+1
+	longest int
+
+	normal *normal // or nil
+}
+
+func newEncoder(data []byte, o Options, target *coder.Target) *encoder {
+	e := &encoder{Options: o, finder: newFinder(data, o), target: target}
+	if o.Normal {
+		e.normal = &normal{encoder: e, counted: o.Nice - 1}
+	}
+	e.reset()
+	return e
+}
+
+// reset is the state reset.
+func (e *encoder) reset() {
+	e.Encoder.Reset(e.Options.Props)
+	if e.normal != nil {
+		e.normal.reset()
+	}
+}
+
+// first codes the first byte, for which there is no search.
+func (e *encoder) first() {
+	e.skip(1)
+	e.put(coder.Packet{Kind: coder.Literal, Len: 1})
+}
+
+func (e *encoder) packet() coder.Packet {
+	if e.normal != nil {
+		return e.normal.packet()
+	}
+	return e.fast()
+}
+
+func (e *encoder) put(p coder.Packet) {
+	if e.normal != nil {
+		e.normal.count(p, uint32(e.p))
+	}
+	e.Put(p, e.data, e.p, uint32(e.p))
+	e.p += int(p.Len)
+}
+
+// Encode appends LZMA to dst. It returns nil if that is not what target wants.
+func Encode(dst, data []byte, o Options, marker bool, target *coder.Target) []byte {
+	e := newEncoder(data, o, target)
+	e.Out = dst
+	e.Init()
+	if len(data) > 0 {
+		e.first()
+	}
+	for e.p < len(data) {
+		e.put(e.packet())
+		if !target.Due(e.Out) {
+			return nil
+		}
+	}
+	if marker {
+		e.Put(coder.Packet{Kind: coder.End, Len: coder.MinMatch}, data, e.p, uint32(e.p))
+	}
+	e.Flush()
+	if !target.Begins(e.Out) {
+		return nil
+	}
+	return e.Out
+}
+
+const (
+	fullChunk       = coder.MaxChunk - coder.MaxMatch
+	fullPackedChunk = coder.MaxPackedChunk - 1<<12 - 1
+)
+
+// Encode2 is Encode for LZMA2.
+func Encode2(dst, data []byte, o Options, target *coder.Target) []byte {
+	e := newEncoder(data, o, target)
+	needsProps, needsDict, needsState := true, true, false
+	for e.p < len(data) {
+		if needsState {
+			e.reset()
+		}
+		if !target.Chunk(dst) {
+			return nil
+		}
+		begin := e.p
+		e.Out = e.Out[:0]
+		e.Init()
+		if begin == 0 {
+			e.first()
+		}
+		for e.p < len(data) && e.p-begin < fullChunk && len(e.Out)+e.Pending() < fullPackedChunk {
+			e.put(e.packet())
+			if !target.Due(e.Out) {
+				return nil
+			}
+		}
+		e.Flush()
+		c := coder.Chunk{Control: coder.ChunkLZMA, Size: e.p - begin, Packed: len(e.Out), Props: e.Options.Props.Byte()}
+		if c.Packed < c.Size {
+			switch {
+			case needsDict:
+				c.Control |= coder.ResetDict
+			case needsProps:
+				c.Control |= coder.ResetProps
+			case needsState:
+				c.Control |= coder.ResetState
+			}
+			dst = append(c.Append(dst), e.Out...)
+			needsDict, needsProps, needsState = false, false, false
+			continue
+		}
+		// What was searched is stored too.
+		e.p = e.pos
+		if e.normal != nil {
+			e.normal.queue = e.normal.queue[:0]
+		}
+		for rest := data[begin:e.p]; len(rest) > 0; {
+			c = coder.Chunk{Control: coder.ChunkStored, Size: len(rest)}
+			if needsDict {
+				c.Control = coder.ChunkStoredDict
+			}
+			n := len(rest)
+			if !e.Overflow {
+				n = min(n, coder.MaxPackedChunk)
+				c.Size = n
+			}
+			dst = append(c.Append(dst), rest[:n]...)
+			rest = rest[n:]
+			needsDict = false
+		}
+		needsState = true
+	}
+	dst = append(dst, coder.ChunkEnd)
+	if !target.Begins(dst) {
+		return nil
+	}
+	return dst
+}
+
+// repeats is how many bytes at p are as those at a distance less 1.
+func (e *encoder) repeats(p int, dist uint32, most int) int {
+	from := p - int(dist) - 1
+	if from < 0 || most <= 0 {
+		return 0
+	}
+	return coder.Same(e.data[from:], e.data[p:p+most])
+}
+
+func rep(i int, dist uint32, n int) coder.Packet {
+	return coder.Packet{Kind: coder.Rep0 + coder.Kind(i), Dist: dist, Len: uint16(n)}
+}
+
+func match(dist uint32, n int) coder.Packet {
+	return coder.Packet{Kind: coder.Match, Dist: dist, Len: uint16(n)}
+}
+
+var literal = coder.Packet{Kind: coder.Literal, Len: 1}
+
+// search is for a parser that begins: it makes sure that matches are those at p.
+func (e *encoder) search() {
+	if e.pos == e.p {
+		e.matches, e.longest = e.find()
+	}
+}
+
+// farther says that b is much farther than a.
+func farther(a, b uint32) bool { return b>>7 > a }
+
+// fast is the parser of fast mode.
+func (e *encoder) fast() coder.Packet {
+	e.search()
+	p := e.p
+	avail := min(coder.MaxMatch, len(e.data)-p)
+	if avail < 2 {
+		return literal
+	}
+	repLen, repIndex := 0, 0
+	for i, d := range e.Reps {
+		n := e.repeats(p, d, avail)
+		if n < 2 {
+			continue
+		}
+		if n >= e.Options.Nice {
+			e.skip(n - 1)
+			return rep(i, d, n)
+		}
+		if n > repLen {
+			repLen, repIndex = n, i
+		}
+	}
+	m, d := e.longest, uint32(0)
+	list := e.matches
+	if len(list) > 0 {
+		d = list[len(list)-1].dist
+	}
+	if m >= e.Options.Nice {
+		e.skip(m - 1)
+		return match(d, m)
+	}
+	if m >= 2 {
+		for len(list) > 1 && m == int(list[len(list)-2].n)+1 && farther(list[len(list)-2].dist, d) {
+			list = list[:len(list)-1]
+			m, d = int(list[len(list)-1].n), list[len(list)-1].dist
+		}
+		if m == 2 && d >= 128 {
+			m = 1
+		}
+	}
+	if repLen >= 2 && (repLen+1 >= m || repLen+2 >= m && d > 512 || repLen+3 >= m && d > 32768) {
+		e.skip(repLen - 1)
+		return rep(repIndex, e.Reps[repIndex], repLen)
+	}
+	if m < 2 || avail <= 2 {
+		return literal
+	}
+	e.matches, e.longest = e.find()
+	if m2 := e.longest; m2 >= 2 {
+		d2 := e.matches[len(e.matches)-1].dist
+		if m2 >= m && d2 < d || m2 == m+1 && !farther(d, d2) || m2 > m+1 ||
+			m2+1 >= m && m >= 3 && farther(d2, d) {
+			return literal
+		}
+	}
+	n := m - 1
+	if !e.OneByte {
+		n = max(n, 2)
+	}
+	for _, d := range e.Reps {
+		if e.repeats(p+1, d, min(n, len(e.data)-p-1)) == n {
+			return literal
+		}
+	}
+	e.skip(m - 2)
+	return match(d, m)
+}
