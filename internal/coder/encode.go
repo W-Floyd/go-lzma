@@ -18,6 +18,28 @@ func (r *RangeEncoder) Init() { r.low, r.rng, r.cache, r.held = 0, 1<<32-1, 0, 1
 // Pending is how many bytes Flush would append, but for one more if Late.
 func (r *RangeEncoder) Pending() int { return int(r.held) + 4 }
 
+// Held is how many bytes a carry may still change.
+func (r *RangeEncoder) Held() uint64 { return r.held }
+
+// MinRange is less than the range ever gets.
+const MinRange = 1 << 17
+
+// RangeState is all that the output depends on.
+type RangeState struct {
+	Low   uint64
+	Range uint32
+	Held  uint64
+	Cache byte
+}
+
+func (r *RangeEncoder) State() RangeState {
+	return RangeState{Low: r.low, Range: r.rng, Held: r.held, Cache: r.cache}
+}
+
+func (r *RangeEncoder) SetState(s RangeState) {
+	r.low, r.rng, r.held, r.cache = s.Low, s.Range, s.Held, s.Cache
+}
+
 // Late says that a shift is due, which is not done until the next bit.
 func (r *RangeEncoder) Late() bool { return r.rng < top }
 

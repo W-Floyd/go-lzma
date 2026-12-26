@@ -26,9 +26,10 @@ type Options struct {
 type encoder struct {
 	coder.Encoder
 	Options
-	*finder
+	*queue
 	target *coder.Target
-	p      int // what is coded; pos is ahead of it
+	base   uint32 // what is before data, modulo 2^32
+	p      int    // what is coded; pos is ahead of it
 
 	matches []pair // at p, if pos is p+1
 	longest int
@@ -37,9 +38,13 @@ type encoder struct {
 }
 
 func newEncoder(data []byte, o Options, target *coder.Target) *encoder {
-	e := &encoder{Options: o, finder: newFinder(data, o), target: target}
+	return withFinder(newQueue(data, o, min(int(o.Dict), len(data))+1), o, target)
+}
+
+func withFinder(f *queue, o Options, target *coder.Target) *encoder {
+	e := &encoder{Options: o, queue: f, target: target}
 	if o.Normal {
-		e.normal = &normal{encoder: e, counted: o.Nice - 1}
+		e.normal = &normal{encoder: e, counted: o.Nice - 1, posMask: 1<<o.Props.PB - 1, nice: o.Nice}
 	}
 	e.reset()
 	return e
@@ -59,6 +64,9 @@ func (e *encoder) first() {
 	e.put(coder.Packet{Kind: coder.Literal, Len: 1})
 }
 
+// place is where in the stream p is.
+func (e *encoder) place(p int) uint32 { return e.base + uint32(p) }
+
 func (e *encoder) packet() coder.Packet {
 	if e.normal != nil {
 		return e.normal.packet()
@@ -68,10 +76,15 @@ func (e *encoder) packet() coder.Packet {
 
 func (e *encoder) put(p coder.Packet) {
 	if e.normal != nil {
-		e.normal.count(p, uint32(e.p))
+		e.normal.count(p, e.place(e.p))
 	}
-	e.Put(p, e.data, e.p, uint32(e.p))
+	e.Put(p, e.data, e.p, e.place(e.p))
 	e.p += int(p.Len)
+}
+
+// end codes the end marker.
+func (e *encoder) end() {
+	e.Put(coder.Packet{Kind: coder.End, Len: coder.MinMatch}, e.data, e.p, e.place(e.p))
 }
 
 // Encode appends LZMA to dst. It returns nil if that is not what target wants.
@@ -89,7 +102,7 @@ func Encode(dst, data []byte, o Options, marker bool, target *coder.Target) []by
 		}
 	}
 	if marker {
-		e.Put(coder.Packet{Kind: coder.End, Len: coder.MinMatch}, data, e.p, uint32(e.p))
+		e.end()
 	}
 	e.Flush()
 	if !target.Begins(e.Out) {
@@ -144,7 +157,7 @@ func Encode2(dst, data []byte, o Options, target *coder.Target) []byte {
 		// What was searched is stored too.
 		e.p = e.pos
 		if e.normal != nil {
-			e.normal.queue = e.normal.queue[:0]
+			e.normal.packets = e.normal.packets[:0]
 		}
 		for rest := data[begin:e.p]; len(rest) > 0; {
 			c = coder.Chunk{Control: coder.ChunkStored, Size: len(rest)}
@@ -176,6 +189,18 @@ func (e *encoder) repeats(p int, dist uint32, most int) int {
 		return 0
 	}
 	return coder.Same(e.data[from:], e.data[p:p+most])
+}
+
+// repeats2 is repeats, but may say 0 for 1.
+func (e *encoder) repeats2(p int, dist uint32, most int) int {
+	from := p - int(dist) - 1
+	if from < 0 || most < 2 {
+		return 0
+	}
+	if a, b := e.data[from:], e.data[p:]; a[0] != b[0] || a[1] != b[1] {
+		return 0
+	}
+	return 2 + coder.Same(e.data[from+2:], e.data[p+2:p+most])
 }
 
 func rep(i int, dist uint32, n int) coder.Packet {

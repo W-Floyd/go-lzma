@@ -4,6 +4,8 @@
 package liblzma
 
 import (
+	"encoding/binary"
+
 	"github.com/W-Floyd/go-lzma/internal/coder"
 )
 
@@ -11,6 +13,9 @@ const (
 	cells     = 1 << 12
 	nearDists = 128 // distances with a price of their own
 	isLiteral = 1<<32 - 1
+
+	staleAfter  = 128 // matches
+	staleAfter2 = 16
 )
 
 // cell is the cheapest known way to a position of the window.
@@ -29,11 +34,20 @@ type cell struct {
 	reps  [4]uint32
 }
 
+// set makes the last symbol on the way to a cell. The rest of the cell is from another way, and
+// means nothing then.
+func (c *cell) set(price, from, sym uint32) {
+	c.price, c.from, c.sym, c.compound = price, from, sym, false
+}
+
 // normal is the parser of normal mode.
 type normal struct {
 	*encoder
-	cells [cells]cell
-	queue []coder.Packet // the next is the last
+	cells   [cells]cell
+	packets []coder.Packet // the next is the last
+
+	posMask uint32
+	nice    int
 
 	counted       int // lengths until their prices are renewed
 	matchLen      lengths
@@ -57,28 +71,28 @@ func (n *normal) reset() {
 		n.renew(&n.repLen, &n.RepLen, ps)
 	}
 	n.stale, n.stale2 = true, true
-	n.queue = n.queue[:0]
+	n.packets = n.packets[:0]
 }
 
 func (n *normal) renew(l *lengths, m *coder.LenModel, ps uint32) {
-	m.LengthPrices(l.prices[ps][:], ps, n.Options.Nice)
+	m.LengthPrices(l.prices[ps][:], ps, n.nice)
 	l.left[ps] = n.counted
 }
 
 // count is told of each packet before it is coded.
 func (n *normal) count(p coder.Packet, pos uint32) {
-	ps := pos & (1<<n.Options.Props.PB - 1)
+	ps := pos & n.posMask
 	switch p.Kind {
 	case coder.Literal, coder.ShortRep:
 	case coder.Match:
 		if n.matchLen.left[ps]--; n.matchLen.left[ps] == 0 {
 			n.renew(&n.matchLen, &n.MatchLen, ps)
 		}
-		if n.matches++; n.matches >= 128 {
+		if n.matches++; n.matches >= staleAfter {
 			n.stale = true
 		}
 		if coder.Slot(p.Dist) >= coder.EndModel {
-			if n.farMatches++; n.farMatches >= 16 {
+			if n.farMatches++; n.farMatches >= staleAfter2 {
 				n.stale2 = true
 			}
 		}
@@ -122,12 +136,14 @@ func (n *normal) renewDistances() {
 
 // matchPrice is that of a match behind the bits that say it is one.
 func (n *normal) matchPrice(length, dist, ps uint32) uint32 {
-	j := coder.LenState(length)
-	price := n.matchLen.prices[ps&15][length]
+	return n.matchLen.prices[ps&15][length] + n.distPrice(coder.LenState(length), dist)
+}
+
+func (n *normal) distPrice(lenState, dist uint32) uint32 {
 	if dist < nearDists {
-		return price + n.near[j][dist]
+		return n.near[lenState&3][dist]
 	}
-	return price + n.slots[j][coder.Slot(dist)&63] + n.align[dist&15]
+	return n.slots[lenState&3][coder.Slot(dist)&63] + n.align[dist&15]
 }
 
 // repChoice is the price of the bits that say which rep it is, behind isRep.
@@ -146,20 +162,20 @@ func (n *normal) literalAt(p int) *[0x300]uint16 {
 	if p > 0 {
 		prev = n.data[p-1]
 	}
-	return n.Literal(n.Options.Props, uint32(p), prev)
+	return n.Literal(n.Options.Props, n.place(p), prev)
 }
 
 func (n *normal) packet() coder.Packet {
-	if len(n.queue) == 0 {
+	if len(n.packets) == 0 {
 		n.parse()
 	}
-	p := n.queue[len(n.queue)-1]
-	n.queue = n.queue[:len(n.queue)-1]
+	p := n.packets[len(n.packets)-1]
+	n.packets = n.packets[:len(n.packets)-1]
 	return p
 }
 
 // give is for a decision without a look at more than one position.
-func (n *normal) give(p coder.Packet) { n.queue = append(n.queue, p) }
+func (n *normal) give(p coder.Packet) { n.packets = append(n.packets, p) }
 
 func (n *normal) parse() {
 	if n.pos == n.p {
@@ -167,7 +183,7 @@ func (n *normal) parse() {
 	}
 	n.search()
 	p, state, reps := n.p, n.State, n.Reps
-	ps := uint32(p) & (1<<n.Options.Props.PB - 1)
+	ps := n.place(p) & n.posMask
 	avail := min(coder.MaxMatch, len(n.data)-p)
 	if avail < 2 {
 		n.give(literal)
@@ -176,20 +192,18 @@ func (n *normal) parse() {
 	var repLens [4]int
 	best := 0
 	for i, d := range reps {
-		if repLens[i] = n.repeats(p, d, avail); repLens[i] < 2 {
-			repLens[i] = 0
-		}
+		repLens[i] = n.repeats2(p, d, avail)
 		if repLens[i] > repLens[best] {
 			best = i
 		}
 	}
-	if repLens[best] >= n.Options.Nice {
+	if repLens[best] >= n.nice {
 		n.skip(repLens[best] - 1)
 		n.give(rep(best, reps[best], repLens[best]))
 		return
 	}
 	list, longest := n.encoder.matches, n.longest
-	if longest >= n.Options.Nice {
+	if longest >= n.nice {
 		n.skip(longest - 1)
 		n.give(match(list[len(list)-1].dist, longest))
 		return
@@ -237,7 +251,7 @@ func (n *normal) parse() {
 		base := repPrice + n.repChoice(i, state, ps)
 		for ; l >= 2; l-- {
 			if price := base + n.repLen.prices[ps][l]; price < c[l].price {
-				c[l] = cell{price: price, sym: uint32(i)}
+				c[l].set(price, 0, uint32(i))
 			}
 		}
 	}
@@ -247,14 +261,14 @@ func (n *normal) parse() {
 			i++
 		}
 		if price := base + n.matchPrice(uint32(l), list[i].dist, ps); price < c[l].price {
-			c[l] = cell{price: price, sym: list[i].dist + 4}
+			c[l].set(price, 0, list[i].dist+4)
 		}
 	}
 
 	at := 1
 	for ; at < end; at++ {
 		n.encoder.matches, n.longest = n.find()
-		if n.longest >= n.Options.Nice {
+		if n.longest >= n.nice {
 			break
 		}
 		n.settle(at)
@@ -309,6 +323,14 @@ func (n *normal) settle(at int) {
 	}
 }
 
+// same2 says if the two bytes at p are as those at a distance less 1, which must be in data. It
+// is for most of what is tried, which fails there.
+func same2(data []byte, p int, dist uint32) bool {
+	return load16(data, p) == load16(data, p-int(dist)-1)
+}
+
+func load16(b []byte, i int) uint16 { return binary.LittleEndian.Uint16(b[i:]) }
+
 // raise makes cells up to e.
 func (n *normal) raise(end, e int) int {
 	for end < e {
@@ -324,19 +346,19 @@ func (n *normal) extend(p, at, end int) int {
 	here := &c[at]
 	price, state, reps := here.price, here.state, here.reps
 	q := p + at
-	mask := uint32(1)<<n.Options.Props.PB - 1
-	ps := uint32(q) & mask
-	nice := n.Options.Nice
-	cur := n.data[q]
-	back := n.data[q-int(reps[0])-1]
-	full := min(len(n.data)-q, cells-1-at)
+	data := n.data
+	ps := n.place(q) & n.posMask & 15
+	nice := n.nice
+	cur := data[q]
+	back := data[q-int(reps[0])-1]
+	full := min(len(data)-q, cells-1-at)
 	limit := min(full, nice)
 
 	litPrice := price + coder.Price0(n.IsMatch[state][ps]) + coder.LiteralPrice(n.literalAt(q), state, cur, back)
 	next := &c[at+1]
 	taken := false
 	if litPrice < next.price {
-		*next = cell{price: litPrice, from: uint32(at), sym: isLiteral}
+		next.set(litPrice, uint32(at), isLiteral)
 		taken = true
 	}
 	matchPrice := price + coder.Price1(n.IsMatch[state][ps])
@@ -344,18 +366,18 @@ func (n *normal) extend(p, at, end int) int {
 	if back == cur && !(int(next.from) < at && next.sym == 0) {
 		short := repPrice + coder.Price0(n.IsRep0[state]) + coder.Price0(n.IsRep0Long[state][ps])
 		if short <= next.price {
-			*next = cell{price: short, from: uint32(at)}
+			next.set(short, uint32(at), 0)
 			taken = true
 		}
 	}
 	if full < 2 {
 		return end
 	}
-	if !taken && back != cur {
-		t := n.repeats(q+1, reps[0], min(full, nice+1)-1)
+	if !taken && back != cur && full > 2 && same2(data, q+1, reps[0]) {
+		t := n.repeats2(q+1, reps[0], min(full, nice+1)-1)
 		if t >= 2 {
 			s2 := coder.AfterLiteral(state)
-			ps2 := uint32(q+1) & mask
+			ps2 := n.place(q+1) & n.posMask
 			total := litPrice + n.rep0Price(s2, ps2, t)
 			e := at + 1 + t
 			end = n.raise(end, e)
@@ -366,22 +388,25 @@ func (n *normal) extend(p, at, end int) int {
 	}
 	start := 2
 	for i, d := range reps {
-		l := n.repeats(q, d, limit)
-		if l < 2 {
+		if !same2(data, q, d) {
 			continue
 		}
+		l := n.repeats2(q, d, limit)
 		end = n.raise(end, at+l)
 		base := repPrice + n.repChoice(i, state, ps)
-		for t := l; t >= 2; t-- {
-			total := base + n.repLen.prices[ps][t]
-			if to := &c[at+t]; total < to.price {
-				*to = cell{price: total, from: uint32(at), sym: uint32(i)}
+		prices := n.repLen.prices[ps][:l+1]
+		cells := c[at:][:len(prices)]
+		for t := len(prices) - 1; t >= 2; t-- {
+			if total := base + prices[t]; total < cells[t].price {
+				cells[t].set(total, uint32(at), uint32(i))
 			}
 		}
 		if i == 0 {
 			start = l + 1
 		}
-		end = n.long(q, at, end, l, full, d, uint32(i), coder.AfterRep(state), base+n.repLen.prices[ps][l])
+		if l+3 <= full && same2(data, q+l+1, d) {
+			end = n.long(q, at, end, l, full, d, uint32(i), coder.AfterRep(state), base+prices[l])
+		}
 	}
 	list, longest := n.encoder.matches, n.longest
 	if longest > limit {
@@ -402,15 +427,28 @@ func (n *normal) extend(p, at, end int) int {
 	for int(list[i].n) < start {
 		i++
 	}
-	for t := start; t <= longest; t++ {
-		d := list[i].dist
-		total := base + n.matchPrice(uint32(t), d, ps)
-		if to := &c[at+t]; total < to.price {
-			*to = cell{price: total, from: uint32(at), sym: d + 4}
+	prices := &n.matchLen.prices[ps&15]
+	for t := start; t <= longest; i++ {
+		m := list[i]
+		// The distance costs the same from the last class of lengths on.
+		for ; t <= int(m.n) && t < coder.MinMatch+coder.LenStates-1; t++ {
+			if total := base + n.matchPrice(uint32(t), m.dist, ps); total < c[at+t].price {
+				c[at+t].set(total, uint32(at), m.dist+4)
+			}
 		}
-		if t == int(list[i].n) {
-			end = n.long(q, at, end, t, full, d, d+4, coder.AfterMatch(state), total)
-			i++
+		if t <= int(m.n) {
+			far := base + n.distPrice(coder.LenStates-1, m.dist)
+			prices := prices[:m.n+1]
+			cells := c[at:][:len(prices)]
+			for ; t < len(prices); t++ {
+				if total := far + prices[t]; total < cells[t].price {
+					cells[t].set(total, uint32(at), m.dist+4)
+				}
+			}
+		}
+		if l := int(m.n); l+3 <= full && same2(data, q+l+1, m.dist) {
+			total := base + n.matchPrice(m.n, m.dist, ps)
+			end = n.long(q, at, end, l, full, m.dist, m.dist+4, coder.AfterMatch(state), total)
 		}
 	}
 	return end
@@ -425,15 +463,15 @@ func (n *normal) rep0Price(state uint8, ps uint32, length int) uint32 {
 // long tries a symbol of length l, a literal, and rep 0. total and state are those behind
 // the symbol.
 func (n *normal) long(q, at, end, l, full int, dist, sym uint32, state uint8, total uint32) int {
-	u := n.repeats(q+l+1, dist, min(full, l+1+n.Options.Nice)-(l+1))
+	u := n.repeats2(q+l+1, dist, min(full, l+1+n.nice)-(l+1))
 	if u < 2 {
 		return end
 	}
-	mask := uint32(1)<<n.Options.Props.PB - 1
-	total += coder.Price0(n.IsMatch[state][uint32(q+l)&mask]) +
+	mask := n.posMask
+	total += coder.Price0(n.IsMatch[state][n.place(q+l)&mask]) +
 		coder.MatchedPrice(n.literalAt(q+l), n.data[q+l], n.data[q+l-int(dist)-1])
 	state = coder.AfterLiteral(state)
-	total += n.rep0Price(state, uint32(q+l+1)&mask, u)
+	total += n.rep0Price(state, n.place(q+l+1)&mask, u)
 	e := at + l + 1 + u
 	end = n.raise(end, e)
 	if to := &n.cells[e]; total < to.price {
@@ -444,7 +482,7 @@ func (n *normal) long(q, at, end, l, full int, dist, sym uint32, state uint8, to
 
 // walk queues the way to a cell.
 func (n *normal) walk(at int) {
-	n.queue = n.queue[:0]
+	n.packets = n.packets[:0]
 	give := func(sym uint32, from, to int) {
 		switch length := to - from; {
 		case sym == isLiteral:

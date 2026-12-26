@@ -26,8 +26,18 @@ func NewReader(r io.Reader) (io.Reader, error) {
 	return NewRawReader(r, h)
 }
 
-// NewRawReader reads LZMA without a header. It may read more of r than that.
-func NewRawReader(r io.Reader, h Header) (io.Reader, error) {
+// RawReader reads LZMA without a header.
+type RawReader struct{ r *coder.Reader }
+
+func (r *RawReader) Read(p []byte) (int, error) { return r.r.Read(p) }
+
+// Used is how many bytes of the stream were decoded. After io.EOF that is its length, with the
+// end marker.
+func (r *RawReader) Used() int64 { return r.r.D.Consumed() }
+
+// NewRawReader reads LZMA without a header. It may read more of r than that. If the stream
+// is cut short, the error is io.ErrUnexpectedEOF.
+func NewRawReader(r io.Reader, h Header) (*RawReader, error) {
 	d, err := newDecoder(h)
 	if err != nil {
 		return nil, err
@@ -37,7 +47,7 @@ func NewRawReader(r io.Reader, h Header) (io.Reader, error) {
 		return nil, err
 	}
 	left := h.Size
-	return coder.NewReader(d, func(limit int) error {
+	return &RawReader{coder.NewReader(d, func(limit int) error {
 		n := limit - len(d.W)
 		if left >= 0 && int64(n) > left {
 			n = int(left)
@@ -64,7 +74,7 @@ func NewRawReader(r io.Reader, h Header) (io.Reader, error) {
 			return io.EOF
 		}
 		return nil
-	}), nil
+	})}, nil
 }
 
 func newDecoder(h Header) (*coder.Decoder, error) {

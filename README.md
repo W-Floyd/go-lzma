@@ -62,6 +62,31 @@ The output does not depend on the machine. With the same options, few releases d
 What the levels mean changed more often, and so did what is around the data. `Same` has the
 releases that never differ from an encoder.
 
+### Streams, and going on from the middle
+
+`XZ.NewEncoder` makes the same as `CompressRaw` with an end marker from input in pieces, and holds
+only a dictionary of it. It can pause, and another encoder can go on from there, also much later or
+several at the same time:
+
+```go
+enc, err := e.NewEncoder(w)
+n, at, ok, err := enc.PauseAt(1<<30, data) // the first place from there on where it can
+state, err := enc.State()                  // e.StateLen() bytes; w has the output up to here
+enc.Write(data[n:])                        // goes on as if nothing was
+enc.Close()
+
+// data[at-e.DictSize : at], or all before at, is what matches can still refer to.
+enc, err = e.Resume(w2, at, state, history)
+enc.Write(data[at:])                       // writes what the first one wrote after the pause
+enc.Close()
+err = enc.Resume(w3, at, state, history)   // the same without new memory
+```
+
+The [format of the state](lzma/STATE.md) does not change. `e.Memory()` says how much an encoder holds:
+about 11 times the dictionary with `bt4`.
+
+`RawReader.Used` has the length of a stream that was read.
+
 ## What made it
 
 `Search` finds what writes exactly the same bytes, by trying all that differ:
@@ -99,7 +124,8 @@ the command of XZ Utils or 7-Zip too.
 - The `.7z` format itself, and BCJ2.
 - The Patricia tree match finders that the SDK had up to 4.32.
 - Other encoders, like those of Go, Rust or Java packages, or of the SDK in C# and Java.
-- Compressing in a stream: the encoders take all data at once.
+- Compressing in a stream, but for raw LZMA with an end marker as liblzma makes it (`XZ.NewEncoder`):
+  the other encoders take all data at once.
 - In the fast mode with `bt2` or `bt3`, the SDK from 4.34 to 4.57 reads what is in memory
   behind the data. It is taken as in a new process.
 

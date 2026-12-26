@@ -56,10 +56,9 @@ func ReversePrice(p []uint16, v, n uint32) (sum uint32) {
 // LiteralPrice is that of a literal, without the bit that says it is one.
 func LiteralPrice(p *[0x300]uint16, state, b, match uint8) (sum uint32) {
 	if state < 7 {
-		for v := uint32(b) | 0x100; v > 1; v >>= 1 {
-			sum += Price(p[v>>1&0xff], v&1)
-		}
-		return sum
+		v := uint32(b)
+		return Price(p[1], v>>7) + Price(p[2|v>>7], v>>6&1) + Price(p[4|v>>6], v>>5&1) + Price(p[8|v>>5], v>>4&1) +
+			Price(p[16|v>>4], v>>3&1) + Price(p[32|v>>3], v>>2&1) + Price(p[64|v>>2], v>>1&1) + Price(p[128|v>>1], v&1)
 	}
 	return MatchedPrice(p, b, match)
 }

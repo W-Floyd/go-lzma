@@ -20,7 +20,8 @@ type source struct {
 	buf  []byte
 	pos  int
 	end  int
-	done bool // r has no more
+	base int64 // read before buf
+	done bool  // r has no more
 	err  error
 }
 
@@ -28,6 +29,7 @@ type source struct {
 func (s *source) need() error {
 	for s.end-s.pos < spare && !s.done {
 		n := copy(s.buf, s.buf[s.pos:s.end])
+		s.base += int64(s.pos)
 		s.pos, s.end = 0, n
 		if len(s.buf) < 1<<16 {
 			s.buf = append(make([]byte, 0, 1<<16), s.buf[:n]...)[:1<<16]
@@ -103,6 +105,9 @@ func (d *Decoder) Rest() []byte { return d.source.buf[min(d.source.pos, d.source
 
 // Used is how much of what SetBytes got was read.
 func (d *Decoder) Used() int { return min(d.source.pos, d.source.end) }
+
+// Consumed is how much of all input was read.
+func (d *Decoder) Consumed() int64 { return d.source.base + int64(d.Used()) }
 
 // Reset makes the state that of the start.
 func (d *Decoder) Reset(p Props) {
@@ -208,17 +213,32 @@ func (d *Decoder) literal(prev byte) byte {
 	}
 	mb := uint32(d.W[len(d.W)-int(d.Reps[0])-1])
 	offs, m := uint32(0x100), uint32(1)
+	rng, code, pos, buf := d.rng, d.code, d.source.pos, d.source.buf
 	for m < 0x100 {
 		mb <<= 1
 		b := mb & offs
-		if d.bit(&p[offs+b+m]) == 0 {
+		if rng < top {
+			rng <<= 8
+			code = code<<8 | uint32(buf[pos])
+			pos++
+		}
+		q := &p[offs+b+m]
+		v := uint32(*q)
+		bound := rng >> 11 * v
+		if code < bound {
+			rng = bound
+			*q = uint16(v + (ModelTotal-v)>>moveBits)
 			m <<= 1
 			offs &^= b
 		} else {
+			rng -= bound
+			code -= bound
+			*q = uint16(v - v>>moveBits)
 			m = m<<1 | 1
 			offs = b
 		}
 	}
+	d.rng, d.code, d.source.pos = rng, code, pos
 	return byte(m)
 }
 
@@ -232,15 +252,21 @@ func (d *Decoder) distance(n uint32) uint32 {
 		return base + d.reverse(d.Special[base-slot:], below)
 	}
 	v := uint32(0)
+	rng, code, pos, buf := d.rng, d.code, d.source.pos, d.source.buf
 	for range below - AlignBits {
-		d.normalize()
-		d.rng >>= 1
-		v <<= 1
-		if d.code >= d.rng {
-			d.code -= d.rng
-			v |= 1
+		if rng < top {
+			rng <<= 8
+			code = code<<8 | uint32(buf[pos])
+			pos++
 		}
+		// The bit cannot be predicted: mask is all ones if it is 0.
+		rng >>= 1
+		code -= rng
+		mask := -(code >> 31)
+		code += rng & mask
+		v = v<<1 + mask + 1
 	}
+	d.rng, d.code, d.source.pos = rng, code, pos
 	return base + v<<AlignBits + d.reverse(d.Align[:], AlignBits)
 }
 
@@ -272,7 +298,14 @@ func (d *Decoder) Run(limit int) error {
 				return err
 			}
 		}
-		if err := d.packet(); err != nil {
+		had := len(d.W)
+		err := d.packet()
+		if d.source.pos > d.source.end {
+			// What it decoded is from the zeros behind the input.
+			d.W, d.left, d.Ended = d.W[:had], 0, false
+			return io.ErrUnexpectedEOF
+		}
+		if err != nil {
 			return err
 		}
 		if d.Ended {
@@ -281,9 +314,6 @@ func (d *Decoder) Run(limit int) error {
 		if d.left > 0 {
 			d.copy(limit)
 		}
-	}
-	if d.source.pos > d.source.end {
-		return io.ErrUnexpectedEOF
 	}
 	return nil
 }
@@ -372,7 +402,9 @@ func (d *Decoder) Finish(marker bool) error {
 	d.normalize()
 	if d.code != 0 && marker && !d.Ended {
 		n := len(d.W)
-		if err := d.packet(); err != nil {
+		if err := d.packet(); d.source.pos > d.source.end {
+			return io.ErrUnexpectedEOF
+		} else if err != nil {
 			return err
 		}
 		if !d.Ended {
