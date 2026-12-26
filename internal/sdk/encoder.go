@@ -114,15 +114,15 @@ func Encode(dst, data []byte, o Options, marker bool, target *coder.Target) []by
 	return e.Out
 }
 
-// Encode2 is Encode for LZMA2 in blocks of a size, or in one if that is 0. DataSize is that
-// of a block if it is negative, and ignored if it is not.
-func Encode2(dst, data []byte, o Options, block int, target *coder.Target) []byte {
+// Encode2 is Encode for LZMA2 in blocks of a size, or in one if that is 0. options is asked
+// with the size of each block.
+func Encode2(dst, data []byte, block int, target *coder.Target, options func(size int) Options) []byte {
 	for len(data) > 0 {
 		n := len(data)
 		if block > 0 {
 			n = min(n, block)
 		}
-		if dst = encodeBlock(dst, data[:n], o, target); dst == nil {
+		if dst = encodeBlock(dst, data[:n], options(n), target); dst == nil {
 			return nil
 		}
 		data = data[n:]

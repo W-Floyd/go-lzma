@@ -8,7 +8,10 @@ import (
 	"bytes"
 	"encoding/binary"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -49,11 +52,25 @@ func oracle(t testing.TB, all []Input, name string, args ...string) [][]byte {
 	return outs
 }
 
-// command runs a program for each input.
+// command runs a program for each input. IN and OUT in args are files.
 func command(t testing.TB, all []Input, name string, args ...string) [][]byte {
 	t.Helper()
 	outs := make([][]byte, len(all))
 	for i, in := range all {
+		args := slices.Clone(args)
+		dir := t.TempDir()
+		at := map[string]string{"IN": filepath.Join(dir, "in"), "OUT": filepath.Join(dir, "out")}
+		if slices.Contains(args, "IN") {
+			if err := os.WriteFile(at["IN"], in.Data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		toFile := slices.Contains(args, "OUT")
+		for i, a := range args {
+			if file, ok := at[a]; ok {
+				args[i] = file
+			}
+		}
 		cmd := exec.Command(name, args...)
 		cmd.Env = []string{} // no XZ_OPT and the like
 		cmd.Stdin = bytes.NewReader(in.Data)
@@ -62,6 +79,11 @@ func command(t testing.TB, all []Input, name string, args ...string) [][]byte {
 		var err error
 		if outs[i], err = cmd.Output(); err != nil {
 			t.Fatalf("%s %q: %v, %s", name, args, err, stderr.Bytes())
+		}
+		if toFile {
+			if outs[i], err = os.ReadFile(at["OUT"]); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	return outs

@@ -111,22 +111,27 @@ func ParseXZRelease(s string) (XZRelease, error) {
 	return XZRelease(a*10000 + b*100 + c), nil
 }
 
-// Finder is a match finder of liblzma.
+// Finder is a match finder: hash chains or binary trees, with the number of bytes that are
+// hashed.
 type Finder uint8
 
 const (
-	HC3 = Finder(liblzma.HC3) // hash chains
+	HC3 = Finder(liblzma.HC3)
 	HC4 = Finder(liblzma.HC4)
-	BT2 = Finder(liblzma.BT2) // binary trees
+	BT2 = Finder(liblzma.BT2)
 	BT3 = Finder(liblzma.BT3)
 	BT4 = Finder(liblzma.BT4)
+	// These are not in liblzma.
+	HC5  = BT4 + 1
+	BT5  = BT4 + 2
+	BT4b = BT4 + 3
 )
 
 func (f Finder) String() string {
-	if f < HC3 || f > BT4 {
+	if f < HC3 || f > BT4b {
 		return "?"
 	}
-	return [...]string{"hc3", "hc4", "bt2", "bt3", "bt4"}[f-HC3]
+	return [...]string{"hc3", "hc4", "bt2", "bt3", "bt4", "hc5", "bt5", "bt4b"}[f-HC3]
 }
 
 // XZ is the encoder of liblzma with its options. XZRelease.Preset has them for a level.
@@ -294,4 +299,36 @@ func (e XZ) Compress2(dst, src []byte) ([]byte, error) {
 		return dst, err
 	}
 	return liblzma.Encode2(dst, src, o, nil), nil
+}
+
+func (e XZ) encode(j job, dst, src []byte, target *coder.Target) []byte {
+	o, err := e.options()
+	switch {
+	case err != nil:
+		return nil
+	case j.two:
+		return liblzma.Encode2(dst, src, o, target)
+	}
+	return liblzma.Encode(dst, src, o, j.marker, target)
+}
+
+func (e XZ) class(size int) any {
+	o, err := e.options()
+	if err != nil {
+		return nil
+	}
+	return o.Class(size)
+}
+
+// Same are the releases that always give the same LZMA with the options of e, oldest first.
+func (e XZ) Same() (all []XZRelease) {
+	r := e.Release.OrLatest()
+	for _, s := range xzReleases {
+		q := e
+		q.Release = s
+		if s == r || q.class(1<<40) == e.class(1<<40) {
+			all = append(all, s)
+		}
+	}
+	return all
 }

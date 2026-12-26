@@ -62,7 +62,7 @@ func one(t *testing.T, release int, format string, p Params) lzmatest.Compressor
 			if format == "raw1" {
 				return Encode(dst, src, o, false, nil)
 			}
-			return Encode2(dst, src, o, 0, nil)
+			return Encode2(dst, src, 0, nil, func(int) Options { return o })
 		},
 	}
 }

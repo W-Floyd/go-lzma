@@ -15,6 +15,10 @@ import (
 type Target struct {
 	Ctx  context.Context
 	Want []byte
+	// Enough, if it is not 0, is after how many right bytes to stop. Reached is then set, and
+	// the encoder ends as if the output was wrong.
+	Enough  int
+	Reached bool
 
 	same  int // so much of the output is known to be right
 	base  int // where the output of the range coder begins in Want, for LZMA2
@@ -54,6 +58,10 @@ func (t *Target) compare(out []byte, base int) bool {
 		return false
 	}
 	t.same = end
+	if t.Enough > 0 && end >= t.Enough {
+		t.Reached = true
+		return false
+	}
 	return true
 }
 

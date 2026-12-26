@@ -101,6 +101,9 @@ func (d *Decoder) SetReader(r io.Reader) { d.source = source{r: r, buf: d.source
 // Rest is the input that was read ahead but not used.
 func (d *Decoder) Rest() []byte { return d.source.buf[min(d.source.pos, d.source.end):d.source.end] }
 
+// Used is how much of what SetBytes got was read.
+func (d *Decoder) Used() int { return min(d.source.pos, d.source.end) }
+
 // Reset makes the state that of the start.
 func (d *Decoder) Reset(p Props) {
 	d.Props, d.State, d.Reps, d.left = p, 0, [4]uint32{}, 0

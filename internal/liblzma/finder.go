@@ -63,26 +63,40 @@ type finder struct {
 	list []pair
 }
 
+// mask is that of the main hash.
+func (o *Options) mask() uint32 {
+	if o.Finder == BT2 {
+		return 1<<16 - 1
+	}
+	x := o.Dict - 1
+	x |= x >> 1
+	x |= x >> 2
+	x |= x >> 4
+	x |= x >> 8
+	x = x>>1 | 0xffff
+	if x > 1<<24 {
+		if o.Finder.Hashed() == 3 {
+			return 1<<24 - 1
+		}
+		x >>= 1
+	}
+	return x
+}
+
+// Class is all that the output for data of a size depends on, but for them. It is comparable.
+func (o Options) Class(size int) any {
+	mask := o.mask()
+	o.Dict = uint32(min(uint64(o.Dict), uint64(size)))
+	o.OneByte = o.OneByte && !o.Normal
+	o.Overflow = false // it is not known to happen
+	return [2]any{o, mask}
+}
+
 func newFinder(data []byte, o Options) *finder {
 	f := &finder{kind: o.Finder, data: data, dict: int(o.Dict), nice: o.Nice, depth: o.Depth}
 	hashed := o.Finder.Hashed()
-	if hashed == 2 {
-		f.mask = 1<<16 - 1
-	} else {
-		x := o.Dict - 1
-		x |= x >> 1
-		x |= x >> 2
-		x |= x >> 4
-		x |= x >> 8
-		x = x>>1 | 0xffff
-		if x > 1<<24 {
-			if hashed == 3 {
-				x = 1<<24 - 1
-			} else {
-				x >>= 1
-			}
-		}
-		f.mask = x
+	f.mask = o.mask()
+	if hashed > 2 {
 		f.hash2 = make([]uint32, size2)
 	}
 	if hashed == 4 {

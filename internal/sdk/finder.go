@@ -71,6 +71,49 @@ func (o *Options) mask(size uint32) uint32 {
 	return x
 }
 
+// hash has the mask of the main hash, and says if it is the one for big tables of the finder
+// with threads.
+func (o *Options) hash(threaded bool) (mask uint32, big bool) {
+	if o.Hash == 2 {
+		return 1<<16 - 1, false
+	}
+	size := o.Dict
+	if o.Release >= 1701 && o.DataSize >= 0 {
+		size = uint32(min(int64(size), o.DataSize))
+	}
+	mask = o.mask(size)
+	switch {
+	case !threaded || o.Hash == 3 && o.Release < 2102:
+		return mask, false
+	case o.Release >= 1701:
+		return mask, mask >= bigMask
+	}
+	return mask, o.Dict > 1<<24
+}
+
+// Class is all that the output for data of a size depends on, but for them. It is comparable.
+func (o Options) Class(size int) any {
+	type class struct {
+		Options
+		mask uint32
+		big  bool
+	}
+	c := class{Options: o}
+	c.Threaded = o.Threaded && o.Tree && o.Normal
+	if o.Release >= 434 {
+		c.mask, c.big = o.hash(c.Threaded)
+		c.More = false
+	}
+	for _, r := range []int{0, 430, 434, 449, 458, 459, 1806} {
+		if o.Release >= r {
+			c.Release = r
+		}
+	}
+	c.DataSize = 0
+	c.Dict = uint32(min(uint64(o.Dict), uint64(size)))
+	return c
+}
+
 func newFinder(data []byte, o Options) *finder {
 	f := &finder{
 		data: data, dict: int(o.Dict), fb: o.FB, cut: o.Cut, hashed: o.Hash, tree: o.Tree,
@@ -80,25 +123,9 @@ func newFinder(data []byte, o Options) *finder {
 		f.dict--
 	}
 	f.oldRules = o.Release < 449
-	size := o.Dict
-	if o.Release >= 1701 && o.DataSize >= 0 {
-		size = uint32(min(int64(size), o.DataSize))
-	}
-	if o.Hash == 2 {
-		f.mask = 1<<16 - 1
-	} else {
-		f.mask = o.mask(size)
+	f.mask, f.big = o.hash(f.threaded)
+	if o.Hash > 2 {
 		f.hash2 = make([]uint32, size2)
-	}
-	if f.threaded {
-		if o.Release >= 1701 {
-			f.big = f.mask >= bigMask
-		} else {
-			f.big = o.Dict > 1<<24
-		}
-		if o.Hash == 2 || o.Hash == 3 && o.Release < 2102 {
-			f.big = false
-		}
 	}
 	if o.Hash >= 4 {
 		f.hash3 = make([]uint32, size3)
