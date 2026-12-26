@@ -87,6 +87,27 @@ about 11 times the dictionary with `bt4`.
 
 `RawReader.Used` has the length of a stream that was read.
 
+### Making one stream again in parallel
+
+The first time, a stream takes as long as it takes. `Split` keeps states of the encoder from it, and
+with them the same is made in parts at the same time:
+
+```go
+out, split, err := e.Split(ctx, nil, data, true, 0)  // CompressRaw, or Split2 for LZMA2
+b := split.Bytes()                                   // lzma.ParseSplit reads it
+again, err := split.Compress(ctx, nil, data, 8)      // the same as out, with 8 goroutines
+
+file, splits, err := recipe.Split(ctx, nil, data, 0) // .xz, also with an xz.Program
+file, err = recipe.CompressSplit(ctx, nil, data, splits, 8)
+```
+
+By default there is a state every 4 MiB, each about 16 KB with lc 3. For 61 MiB of source and programs
+that `xz -6 -T1` compresses, 11 s become 3 s with 8 cores. Each part must first search the dictionary
+before it, so the gain is less with large ones, and each needs the memory of an encoder. The output is
+checked with sums. The [format](lzma/SPLIT.md) does not change.
+
+Blocks of `.xz` and members of plzip are always made in parallel.
+
 ## Reading from the middle
 
 Package `seek` has indexes with which reading can begin anywhere in a file:
@@ -139,6 +160,7 @@ the command of XZ Utils or 7-Zip too.
 ## Missing
 
 - Reading several blocks at the same time.
+- `Split` for the SDK's encoders and lzip's.
 - Preset dictionaries, MicroLZMA, and flushing before the end (`--flush-timeout`).
 - Filters that `--block-list` changes from block to block are found by `Search`, but `xz.Program`
   does not have them. Nor does it have `--memlimit-compress`, which can change other options.

@@ -362,26 +362,34 @@ const lastUnthreaded = lzma.XZ5_4_7
 // Compress appends the file to dst that the recipe was found for, if src is what that holds.
 // The error is lzma.ErrOptions if src does not have the size for it.
 func (r Recipe) Compress(dst, src []byte) ([]byte, error) {
+	out, _, err := r.compress(dst, src, func(_ int, e lzma.Encoder, dst, in []byte) ([]byte, error) { return e.Compress2(dst, in) })
+	return out, err
+}
+
+// compress gives use the number of a block in the file. It returns how many there are.
+func (r Recipe) compress(dst, src []byte, use func(i int, e lzma.Encoder, dst, in []byte) ([]byte, error)) ([]byte, int, error) {
+	before := 0
 	for i, s := range r.Streams {
 		n := int64(0)
 		for _, b := range s.Blocks {
 			n += b.Size
 		}
 		if n > int64(len(src)) || i == len(r.Streams)-1 && n < int64(len(src)) {
-			return dst, lzma.ErrOptions
+			return dst, 0, lzma.ErrOptions
 		}
-		out, err := s.compress(dst, src[:n], func(_ int, dst, in []byte) ([]byte, error) {
+		out, err := s.compress(dst, src[:n], func(k int, dst, in []byte) ([]byte, error) {
 			if s.Encoder == nil {
 				return dst, lzma.ErrOptions
 			}
-			return s.Encoder.Compress2(dst, in)
+			return use(before+k, s.Encoder, dst, in)
 		})
 		if err != nil {
-			return dst, err
+			return dst, 0, err
 		}
 		dst, src = out, src[n:]
+		before += len(s.Blocks)
 	}
-	return dst, nil
+	return dst, before, nil
 }
 
 func (s Stream) compress(dst, src []byte, compress func(i int, dst, in []byte) ([]byte, error)) ([]byte, error) {

@@ -118,67 +118,81 @@ const (
 
 // Encode2 is Encode for LZMA2.
 func Encode2(dst, data []byte, o Options, target *coder.Target) []byte {
-	e := newEncoder(data, o, target)
-	needsProps, needsDict, needsState := true, true, false
+	e := chunks{encoder: newEncoder(data, o, target), needsProps: true, needsDict: true}
 	for e.p < len(data) {
-		if needsState {
-			e.reset()
-		}
-		if !target.Chunk(dst) {
+		if dst = e.chunk(dst); dst == nil {
 			return nil
 		}
-		begin := e.p
-		e.Out = e.Out[:0]
-		e.Init()
-		if begin == 0 {
-			e.first()
-		}
-		for e.p < len(data) && e.p-begin < fullChunk && len(e.Out)+e.Pending() < fullPackedChunk {
-			e.put(e.packet())
-			if !target.Due(e.Out) {
-				return nil
-			}
-		}
-		e.Flush()
-		c := coder.Chunk{Control: coder.ChunkLZMA, Size: e.p - begin, Packed: len(e.Out), Props: e.Options.Props.Byte()}
-		if c.Packed < c.Size {
-			switch {
-			case needsDict:
-				c.Control |= coder.ResetDict
-			case needsProps:
-				c.Control |= coder.ResetProps
-			case needsState:
-				c.Control |= coder.ResetState
-			}
-			dst = append(c.Append(dst), e.Out...)
-			needsDict, needsProps, needsState = false, false, false
-			continue
-		}
-		// What was searched is stored too.
-		e.p = e.pos
-		if e.normal != nil {
-			e.normal.packets = e.normal.packets[:0]
-		}
-		for rest := data[begin:e.p]; len(rest) > 0; {
-			c = coder.Chunk{Control: coder.ChunkStored, Size: len(rest)}
-			if needsDict {
-				c.Control = coder.ChunkStoredDict
-			}
-			n := len(rest)
-			if !e.Overflow {
-				n = min(n, coder.MaxPackedChunk)
-				c.Size = n
-			}
-			dst = append(c.Append(dst), rest[:n]...)
-			rest = rest[n:]
-			needsDict = false
-		}
-		needsState = true
 	}
 	dst = append(dst, coder.ChunkEnd)
 	if !target.Begins(dst) {
 		return nil
 	}
+	return dst
+}
+
+// chunks makes LZMA2.
+type chunks struct {
+	*encoder
+	needsProps, needsDict, needsState bool
+}
+
+// chunk appends the next one, or two if it is stored. It returns nil if that is not what target
+// wants.
+func (e *chunks) chunk(dst []byte) []byte {
+	data, target := e.data, e.target
+	if e.needsState {
+		e.reset()
+	}
+	if !target.Chunk(dst) {
+		return nil
+	}
+	begin := e.p
+	e.Out = e.Out[:0]
+	e.Init()
+	if begin == 0 {
+		e.first()
+	}
+	for e.p < len(data) && e.p-begin < fullChunk && len(e.Out)+e.Pending() < fullPackedChunk {
+		e.put(e.packet())
+		if !target.Due(e.Out) {
+			return nil
+		}
+	}
+	e.Flush()
+	c := coder.Chunk{Control: coder.ChunkLZMA, Size: e.p - begin, Packed: len(e.Out), Props: e.Options.Props.Byte()}
+	if c.Packed < c.Size {
+		switch {
+		case e.needsDict:
+			c.Control |= coder.ResetDict
+		case e.needsProps:
+			c.Control |= coder.ResetProps
+		case e.needsState:
+			c.Control |= coder.ResetState
+		}
+		e.needsDict, e.needsProps, e.needsState = false, false, false
+		return append(c.Append(dst), e.Out...)
+	}
+	// What was searched is stored too.
+	e.p = e.pos
+	if e.normal != nil {
+		e.normal.packets = e.normal.packets[:0]
+	}
+	for rest := data[begin:e.p]; len(rest) > 0; {
+		c = coder.Chunk{Control: coder.ChunkStored, Size: len(rest)}
+		if e.needsDict {
+			c.Control = coder.ChunkStoredDict
+		}
+		n := len(rest)
+		if !e.Overflow {
+			n = min(n, coder.MaxPackedChunk)
+			c.Size = n
+		}
+		dst = append(c.Append(dst), rest[:n]...)
+		rest = rest[n:]
+		e.needsDict = false
+	}
+	e.needsState = true
 	return dst
 }
 

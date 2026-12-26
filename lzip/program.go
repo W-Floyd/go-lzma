@@ -4,11 +4,13 @@
 package lzip
 
 import (
+	"context"
 	"fmt"
 	"hash/crc32"
 
 	"github.com/W-Floyd/go-lzma/internal/coder"
 	"github.com/W-Floyd/go-lzma/internal/lzipenc"
+	"github.com/W-Floyd/go-lzma/internal/parallel"
 	"github.com/W-Floyd/go-lzma/lzma"
 )
 
@@ -370,6 +372,9 @@ func (p Program) dataSize() (int64, Program) {
 func (p Program) compress(dst, src []byte, target *coder.Target) []byte {
 	if p.Tool == Plzip {
 		size, p := p.dataSize()
+		if target == nil {
+			return p.members(dst, src, size)
+		}
 		for first := true; first || len(src) > 0; first = false {
 			n := min(size, int64(len(src)))
 			if dst, _ = p.member(n, n).append(dst, src[:n], target); dst == nil {
@@ -407,6 +412,22 @@ func (p Program) compress(dst, src []byte, target *coder.Target) []byte {
 			volume = 0
 		}
 	}
+}
+
+// members appends one for each size bytes of src. It makes them at the same time.
+func (p Program) members(dst, src []byte, size int64) []byte {
+	n := max(1, int((int64(len(src))+size-1)/size))
+	all := make([][]byte, n)
+	parallel.Each(context.Background(), 0, n, func(i int) bool {
+		in := src[int64(i)*size:]
+		in = in[:min(size, int64(len(in)))]
+		all[i], _ = p.member(int64(len(in)), int64(len(in))).append(nil, in, nil)
+		return true
+	})
+	for _, m := range all {
+		dst = append(dst, m...)
+	}
+	return dst
 }
 
 // append makes a member, and returns how much of src is in it.
