@@ -21,6 +21,16 @@ func (r *RangeEncoder) Pending() int { return int(r.held) + 4 }
 // Late says that a shift is due, which is not done until the next bit.
 func (r *RangeEncoder) Late() bool { return r.rng < top }
 
+// Shifts is how many bytes were moved out of the range since Init, with one that is due. Out
+// must have been empty.
+func (r *RangeEncoder) Shifts() int {
+	n := len(r.Out) + int(r.held) - 1
+	if r.Late() {
+		n++
+	}
+	return n
+}
+
 func (r *RangeEncoder) normalize() {
 	if r.rng < top {
 		r.rng <<= 8
