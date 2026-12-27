@@ -29,7 +29,9 @@ func splitEncoders() []XZ {
 	small := goldenState
 	small.DictSize = 1 << 18
 	old := XZ5_2_0.Preset(0, false)
-	return []XZ{XZ5_8_5.Preset(6, false), old, small, goldenState}
+	workers := XZ5_8_5.Preset(3, false)
+	workers.Workers = 3
+	return []XZ{XZ5_8_5.Preset(6, false), old, small, goldenState, workers}
 }
 
 func TestSplit(t *testing.T) {
@@ -38,15 +40,17 @@ func TestSplit(t *testing.T) {
 		for _, kind := range []string{"raw", "raw with marker", "LZMA2"} {
 			t.Run(fmt.Sprint(i, " ", kind), func(t *testing.T) {
 				t.Parallel()
+				one := e
+				one.Workers = 0
 				for _, src := range [][]byte{data, data[:70_000], nil} {
 					var want, got []byte
 					var s *Split
 					var err, err2 error
 					if kind == "LZMA2" {
-						want, err = e.Compress2(nil, src)
+						want, err = one.Compress2(nil, src)
 						got, s, err2 = e.Split2(ctx, []byte("a"), src, 1)
 					} else {
-						want, err = e.CompressRaw(nil, src, kind != "raw")
+						want, err = one.CompressRaw(nil, src, kind != "raw")
 						got, s, err2 = e.Split(ctx, []byte("a"), src, kind != "raw", 1)
 					}
 					if err != nil || err2 != nil || !bytes.Equal(got[1:], want) {

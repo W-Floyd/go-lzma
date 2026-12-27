@@ -19,6 +19,9 @@ import (
 // The window must move often, for tests to see that it keeps enough.
 func init() { minSlack = 50 }
 
+// The same for Workers: goroutines must meet often.
+func init() { blockSize = 3000 }
+
 // randomOptions has all finders and modes with the seeds 0 to 9.
 func randomOptions(seed int) (o Options, r *lzmatest.RNG) {
 	r = lzmatest.NewRNG(seed)
@@ -212,14 +215,18 @@ func TestRebase(t *testing.T) {
 					finish(t, s, in.Data)
 					check(t, in.Name, out.Bytes(), want)
 				}
-				check(t, in.Name+" at once", Encode(nil, in.Data, o, true, nil), want)
+				for _, workers := range []int{0, 3} {
+					o := o
+					o.Workers = workers
+					check(t, fmt.Sprint(in.Name, " at once ", workers), Encode(nil, in.Data, o, true, nil), want)
+				}
 			}
 		}
 	}
 }
 
 func TestFarPosition(t *testing.T) {
-	o := Options{coder.Props{LC: 1, LP: 2, PB: 3}, 4096, true, BT4, 32, 20, false, false}
+	o := Options{coder.Props{LC: 1, LP: 2, PB: 3}, 4096, true, BT4, 32, 20, false, false, 0}
 	data := lzmatest.Mixed(lzmatest.NewRNG(1), 60000)
 	run := func(add int64) []byte {
 		var out bytes.Buffer
@@ -361,7 +368,7 @@ func TestDamagedState(t *testing.T) {
 }
 
 func usual() Options {
-	return Options{coder.Props{LC: 2, LP: 0, PB: 1}, 1 << 16, true, BT4, 64, 48, false, false}
+	return Options{coder.Props{LC: 2, LP: 0, PB: 1}, 1 << 16, true, BT4, 64, 48, false, false, 0}
 }
 
 func FuzzState(f *testing.F) {

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"runtime"
 	"sync/atomic"
 	"testing"
 
@@ -42,6 +43,8 @@ func TestPlaces(t *testing.T) {
 					} else {
 						want = Encode(nil, in.Data, o, k.Marker, nil)
 					}
+					o := o
+					o.Workers = r.N(5)
 					got, places, err := EncodePlaces(ctx, in.Data, o, k, 1+len(in.Data)/40+r.N(len(in.Data)/8+1))
 					if err != nil {
 						t.Fatal(err)
@@ -68,6 +71,38 @@ func TestPlaces(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The caller may change the data when an encoder is done, also if it gave up.
+func TestWorkersEnd(t *testing.T) {
+	data := lzmatest.Mixed(lzmatest.NewRNG(1), 100_000)
+	o := usual()
+	o.Workers = 4
+	want := Encode(nil, data, o, true, nil)
+	_, places, err := EncodePlaces(context.Background(), data, o, Kind{}, 40_000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, do := range map[string]func(data []byte){
+		"all":         func(data []byte) { Encode(nil, data, o, true, nil) },
+		"wrong LZMA":  func(data []byte) { Encode(nil, data, o, true, &coder.Target{Want: want[:100]}) },
+		"wrong LZMA2": func(data []byte) { Encode2(nil, data, o, &coder.Target{Want: want}) },
+		"canceled":    func(data []byte) { EncodePlaces(canceled, data, o, Kind{}, 1000) },
+		"part":        func(data []byte) { EncodePart(context.Background(), nil, data, o, Kind{}, nil, &places[0]) },
+		"wrong place": func(data []byte) { EncodePart(context.Background(), nil, data, o, Kind{}, &Place{Pos: 9}, nil) },
+	} {
+		before := runtime.NumGoroutine()
+		for range 5 {
+			data := bytes.Clone(data)
+			do(data)
+			clear(data) // for the race detector
+		}
+		if n := runtime.NumGoroutine(); n > before {
+			t.Errorf("%s: %d goroutines, %d before", name, n, before)
+		}
 	}
 }
 

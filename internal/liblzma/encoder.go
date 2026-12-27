@@ -20,6 +20,10 @@ type Options struct {
 
 	OneByte  bool // fast mode as in 5.1.4beta and 5.2.0
 	Overflow bool // stored chunks as up to 5.8.4
+
+	// Workers is on how many goroutines matches are searched for before they are needed. It
+	// does not change the output. Stream does not have it.
+	Workers int
 }
 
 // encoder is what LZMA and LZMA2 have in common.
@@ -37,6 +41,7 @@ type encoder struct {
 	normal *normal // or nil
 }
 
+// newEncoder is for all data. After it, stop must be called.
 func newEncoder(data []byte, o Options, target *coder.Target) *encoder {
 	return withFinder(newQueue(data, o, min(int(o.Dict), len(data))+1), o, target)
 }
@@ -90,6 +95,7 @@ func (e *encoder) end() {
 // Encode appends LZMA to dst. It returns nil if that is not what target wants.
 func Encode(dst, data []byte, o Options, marker bool, target *coder.Target) []byte {
 	e := newEncoder(data, o, target)
+	defer e.stop()
 	e.Out = dst
 	e.Init()
 	if len(data) > 0 {
@@ -119,6 +125,7 @@ const (
 // Encode2 is Encode for LZMA2.
 func Encode2(dst, data []byte, o Options, target *coder.Target) []byte {
 	e := chunks{encoder: newEncoder(data, o, target), needsProps: true, needsDict: true}
+	defer e.stop()
 	for e.p < len(data) {
 		if dst = e.chunk(dst); dst == nil {
 			return nil

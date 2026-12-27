@@ -92,6 +92,7 @@ func (o Options) Class(size int) any {
 	o.Dict = uint32(min(uint64(o.Dict), uint64(size)))
 	o.OneByte = o.OneByte && !o.Normal
 	o.Overflow = false // it is not known to happen
+	o.Workers = 0
 	return [2]any{o, mask}
 }
 
@@ -168,25 +169,31 @@ func (f *finder) reaches(q uint32) bool { return f.now-q <= uint32(f.dict) }
 // old is where the data of q are.
 func (f *finder) old(q uint32) int { return f.pos - int(f.now-q) }
 
+// hash returns the hashes of the first bytes of b, as far as there are tables for them.
+func (f *finder) hash(b []byte) (h2, h3, h uint32) {
+	if f.kind == BT2 {
+		return 0, 0, uint32(binary.LittleEndian.Uint16(b))
+	}
+	x := crc32.IEEETable[b[0]] ^ uint32(b[1])
+	h2 = x & (size2 - 1)
+	x ^= uint32(b[2]) << 8
+	if f.kind == HC4 || f.kind == BT4 {
+		h3 = x & (size3 - 1)
+		x ^= crc32.IEEETable[b[3]] << 5
+	}
+	return h2, h3, x & f.mask
+}
+
 // enter puts pos into the tables, and returns what was there.
 func (f *finder) enter() (q2, q3, q uint32) {
 	b := f.data[f.pos:]
 	now := f.now
-	var h uint32
-	switch f.kind {
-	case BT2:
-		h = uint32(binary.LittleEndian.Uint16(b))
-	default:
-		x := crc32.IEEETable[b[0]] ^ uint32(b[1])
-		h2 := x & (size2 - 1)
-		x ^= uint32(b[2]) << 8
+	h2, h3, h := f.hash(b)
+	if f.hash2 != nil {
 		q2, f.hash2[h2] = f.hash2[h2], now
-		if f.hash3 != nil {
-			h3 := x & (size3 - 1)
-			x ^= crc32.IEEETable[b[3]] << 5
-			q3, f.hash3[h3] = f.hash3[h3], now
-		}
-		h = x & f.mask
+	}
+	if f.hash3 != nil {
+		q3, f.hash3[h3] = f.hash3[h3], now
 	}
 	q, f.main[h] = f.main[h], now
 	if f.warm && len(b) >= far+4 {
@@ -219,14 +226,34 @@ func (f *finder) hash4(b []byte) uint32 {
 // more than in the list.
 func (f *finder) find(list []pair) (_ []pair, longest int) {
 	had := len(list)
-	avail := len(f.data) - f.pos
-	limit := min(f.nice, avail)
-	if avail < f.kind.Hashed() {
-		f.step()
-		return list, 0
+	if len(f.data)-f.pos >= f.kind.Hashed() {
+		q2, q3, q := f.enter()
+		list = f.search(list, q2, q3, q)
+		longest = f.longest(list[had:], f.pos)
 	}
+	f.step()
+	return list, longest
+}
+
+// longest is the length of the longest of all matches at a position.
+func (f *finder) longest(list []pair, pos int) int {
+	if len(list) == 0 {
+		return 0
+	}
+	last := list[len(list)-1]
+	n := int(last.n)
+	if n == f.nice {
+		most := f.data[pos:min(len(f.data), pos+coder.MaxMatch)]
+		n += coder.Same(f.data[pos-int(last.dist)-1+n:], most[n:])
+	}
+	return n
+}
+
+// search is find for what enter returned.
+func (f *finder) search(list []pair, q2, q3, q uint32) []pair {
+	had := len(list)
+	limit := min(f.nice, len(f.data)-f.pos)
 	cur := f.data[f.pos:]
-	q2, q3, q := f.enter()
 	best := 1
 	switch f.kind {
 	case HC3, BT3:
@@ -252,27 +279,15 @@ func (f *finder) find(list []pair) (_ []pair, longest int) {
 	}
 	if len(list) > had && best == limit {
 		f.insert(q, limit)
-	} else {
-		if f.kind == HC4 || f.kind == BT4 {
-			best = max(best, 3)
-		}
-		if f.kind.tree() {
-			list = f.tree(q, limit, best, list)
-		} else {
-			list = f.chain(q, limit, best, list)
-		}
+		return list
 	}
-	f.step()
-	if len(list) == had {
-		return list, 0
+	if f.kind == HC4 || f.kind == BT4 {
+		best = max(best, 3)
 	}
-	last := list[len(list)-1]
-	longest = int(last.n)
-	if longest == f.nice {
-		most := cur[:min(coder.MaxMatch, avail)]
-		longest += coder.Same(f.data[f.pos-1-int(last.dist)-1+longest:], most[longest:])
+	if f.kind.tree() {
+		return f.tree(q, limit, best, list)
 	}
-	return list, longest
+	return f.chain(q, limit, best, list)
 }
 
 // skip goes on by n without a search.
@@ -298,7 +313,7 @@ func (f *finder) insert(q uint32, limit int) {
 // chain is like tree in what it leaves out.
 func (f *finder) chain(c uint32, limit, best int, list []pair) []pair {
 	f.next[f.at] = c
-	_, _ = f.data[f.pos:f.pos+limit], f.next[f.ring-1]
+	_, _ = f.data[f.pos:f.pos+limit], f.next[:f.ring]
 	cur := unsafe.Pointer(&f.data[f.pos])
 	next := unsafe.Pointer(&f.next[0])
 	at, ring := f.at, f.ring
@@ -335,7 +350,7 @@ func (f *finder) chain(c uint32, limit, best int, list []pair) []pair {
 // It is most of the time of an encoder, so it does without bounds checks: what is no more than
 // dict back is in data, and has its place in next.
 func (f *finder) tree(c uint32, limit, best int, list []pair) []pair {
-	_, _ = f.data[f.pos:f.pos+limit], f.next[2*f.ring-1]
+	_, _ = f.data[f.pos:f.pos+limit], f.next[:2*f.ring]
 	cur := unsafe.Pointer(&f.data[f.pos])
 	next := unsafe.Pointer(&f.next[0])
 	at, ring := f.at, f.ring

@@ -45,6 +45,7 @@ type Stream struct {
 func (o *Options) slack() int { return max(int(o.Dict)/4, minSlack) }
 
 func NewStream(w io.Writer, o Options) *Stream {
+	o.Workers = 0
 	buf := make([]byte, int(o.Dict)+o.slack()+ahead)
 	s := &Stream{buf: buf}
 	s.e = withFinder(newQueue(nil, o, int(o.Dict)+1), o, nil)

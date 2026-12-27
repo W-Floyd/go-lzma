@@ -20,10 +20,23 @@ type queue struct {
 	pairs   []pair
 	ends    [batch + 1]int
 	longest [batch]int
+
+	// ahead, if it is set, does all instead of finder.
+	ahead *aheadFinder
 }
 
 func newQueue(data []byte, o Options, ring int) *queue {
+	if o.Workers > 0 && len(data) >= blockSize {
+		return &queue{finder: finder{data: data}, ahead: newAhead(data, o)}
+	}
 	return &queue{finder: *newFinder(data, o, ring), final: true, pairs: make([]pair, 0, 4*coder.MaxMatch)}
+}
+
+// stop must be called if there may be Workers.
+func (q *queue) stop() {
+	if q.ahead != nil {
+		q.ahead.stop()
+	}
 }
 
 // begin is for other data, which start at the current position 0.
@@ -35,6 +48,10 @@ func (q *queue) begin(data []byte) {
 // find returns the matches at pos, and the length of the longest, which can be more than in
 // the list. They are valid until the next call.
 func (q *queue) find() ([]pair, int) {
+	if q.ahead != nil {
+		q.pos++
+		return q.ahead.find(q.pos - 1)
+	}
 	if q.next == q.n {
 		q.fill()
 	}
@@ -65,6 +82,9 @@ func (q *queue) fill() {
 // skip goes on by n without a search.
 func (q *queue) skip(n int) {
 	q.pos += n
+	if q.ahead != nil {
+		return
+	}
 	k := min(n, q.n-q.next)
 	q.next += k
 	q.finder.skip(n - k)

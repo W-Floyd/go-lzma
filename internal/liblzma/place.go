@@ -54,6 +54,7 @@ func (e *encoder) take(out int, c *chunks) Place {
 // apart.
 func EncodePlaces(ctx context.Context, data []byte, o Options, k Kind, spacing int) ([]byte, []Place, error) {
 	e := newEncoder(data, o, nil)
+	defer e.stop()
 	var places []Place
 	var out []byte
 	var c *chunks
@@ -132,6 +133,7 @@ func EncodePart(ctx context.Context, dst, data []byte, o Options, k Kind, from, 
 		stop = int(to.Pos)
 	}
 	e := newEncoder(data[before:], o, nil)
+	defer e.stop()
 	e.base = uint32(before)
 	var c *chunks
 	if k.LZMA2 {

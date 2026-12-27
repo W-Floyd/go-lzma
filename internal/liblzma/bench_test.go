@@ -31,9 +31,9 @@ var benchOptions = []struct {
 	name string
 	o    Options
 }{
-	{"bt4", Options{coder.Props{LC: 2, PB: 1}, 1 << 24, true, BT4, 64, 48, false, false}},
-	{"hc4", Options{coder.Props{LC: 3, PB: 2}, 1 << 22, true, HC4, 64, 20, false, false}},
-	{"fast", Options{coder.Props{LC: 3, PB: 2}, 1 << 20, false, HC4, 128, 8, false, false}},
+	{"bt4", Options{coder.Props{LC: 2, PB: 1}, 1 << 24, true, BT4, 64, 48, false, false, 0}},
+	{"hc4", Options{coder.Props{LC: 3, PB: 2}, 1 << 22, true, HC4, 64, 20, false, false, 0}},
+	{"fast", Options{coder.Props{LC: 3, PB: 2}, 1 << 20, false, HC4, 128, 8, false, false, 0}},
 }
 
 func BenchmarkEncode(b *testing.B) {

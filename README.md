@@ -62,6 +62,19 @@ The output does not depend on the machine. With the same options, few releases d
 What the levels mean changed more often, and so did what is around the data. `Same` has the
 releases that never differ from an encoder.
 
+### More than one processor for one stream
+
+`Workers` makes liblzma's encoder search for matches on other goroutines, ahead of the one that needs
+them. The output is the same, also for `xz.Program` and `Split`:
+
+```go
+e.Workers = 4       // of lzma.XZ
+p.LZMA.Workers = 4  // of xz.Program: for each block
+```
+
+For 61 MiB of source and programs, preset 6 takes 5.1 s and not 10.3 s, with 90 MB more memory. More than
+4 hardly help.
+
 ### Streams, and going on from the middle
 
 `XZ.NewEncoder` makes the same as `CompressRaw` with an end marker from input in pieces, and holds
@@ -89,8 +102,8 @@ about 11 times the dictionary with `bt4`.
 
 ### Making one stream again in parallel
 
-The first time, a stream takes as long as it takes. `Split` keeps states of the encoder from it, and
-with them the same is made in parts at the same time:
+`Split` keeps states of the encoder from the first time,
+and with them the same is made in parts at the same time:
 
 ```go
 out, split, err := e.Split(ctx, nil, data, true, 0)  // CompressRaw, or Split2 for LZMA2
@@ -160,7 +173,7 @@ the command of XZ Utils or 7-Zip too.
 ## Missing
 
 - Reading several blocks at the same time.
-- `Split` for the SDK's encoders and lzip's.
+- `Split` and `Workers` for the SDK's encoders and lzip's, and `Workers` for `XZ.NewEncoder`.
 - Preset dictionaries, MicroLZMA, and flushing before the end (`--flush-timeout`).
 - Filters that `--block-list` changes from block to block are found by `Search`, but `xz.Program`
   does not have them. Nor does it have `--memlimit-compress`, which can change other options.

@@ -144,6 +144,12 @@ type XZ struct {
 	Finder   Finder
 	Nice     int // 2 to 273
 	Depth    int // 0 lets the library choose
+
+	// Workers is on how many goroutines matches are searched for, while another one makes the
+	// output, which is the same with any number. Without them, as with 0, all is done by one. It
+	// needs up to 100 MiB more memory. More than 4 are hardly faster, and with hash chains one
+	// or two can be slower than none. XZEncoder and Split.Compress do not use it.
+	Workers int
 }
 
 // Preset has the options of a level from 0 to 9, and of the one with an "e" behind it if
@@ -248,6 +254,7 @@ func (e XZ) options() (o liblzma.Options, err error) {
 		Depth:    e.Depth,
 		OneByte:  r == XZ5_1_4 || r == XZ5_2_0,
 		Overflow: r < XZ5_8_5,
+		Workers:  e.Workers,
 	}
 	if o.Depth == 0 {
 		switch {

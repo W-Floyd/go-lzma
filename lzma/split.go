@@ -57,6 +57,7 @@ func (e XZ) split(ctx context.Context, dst, src []byte, k liblzma.Kind, spacing 
 		spacing = DefaultSpacing
 	}
 	e.Release = e.Release.OrLatest() // which can become another one
+	e.Workers = 0
 	out, places, err := liblzma.EncodePlaces(ctx, src, o, k, max(spacing, minSpacing))
 	if err != nil {
 		return dst, nil, err
