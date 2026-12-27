@@ -100,9 +100,8 @@ func TestWorkersEnd(t *testing.T) {
 			do(data)
 			clear(data) // for the race detector
 		}
-		if n := runtime.NumGoroutine(); n > before {
-			t.Errorf("%s: %d goroutines, %d before", name, n, before)
-		}
+		t.Log(name)
+		goroutines(t, before)
 	}
 }
 

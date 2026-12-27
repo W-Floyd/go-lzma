@@ -22,7 +22,7 @@ type Options struct {
 	Overflow bool // stored chunks as up to 5.8.4
 
 	// Workers is on how many goroutines matches are searched for before they are needed. It
-	// does not change the output. Stream does not have it.
+	// does not change the output.
 	Workers int
 }
 

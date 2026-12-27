@@ -20,7 +20,7 @@ import (
 func init() { minSlack = 50 }
 
 // The same for Workers: goroutines must meet often.
-func init() { blockSize = 3000 }
+func init() { blockSize = 600 }
 
 // randomOptions has all finders and modes with the seeds 0 to 9.
 func randomOptions(seed int) (o Options, r *lzmatest.RNG) {
@@ -209,11 +209,14 @@ func TestRebase(t *testing.T) {
 				rebaseAt = at
 				var out bytes.Buffer
 				s := NewStream(&out, o)
+				ahead := NewStream(&out, with(o, 3))
 				for range 3 {
-					out.Reset()
-					s.Reset(&out)
-					finish(t, s, in.Data)
-					check(t, in.Name, out.Bytes(), want)
+					for _, s := range []*Stream{s, ahead} {
+						out.Reset()
+						s.Reset(&out)
+						finish(t, s, in.Data)
+						check(t, in.Name, out.Bytes(), want)
+					}
 				}
 				for _, workers := range []int{0, 3} {
 					o := o
@@ -279,6 +282,7 @@ func TestDamagedState(t *testing.T) {
 	data := lzmatest.Mixed(lzmatest.NewRNG(5), 12000)
 	for seed := range 10 {
 		o, r := randomOptions(seed)
+		o.Workers = seed % 3
 		state, at := someState(t, o, data)
 		s := NewStream(nil, o)
 		history := data[max(0, at-int64(o.Dict)):at]
@@ -380,6 +384,7 @@ func FuzzState(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, seed int, state []byte) {
 		o, _ := randomOptions(seed & 0xff)
+		o.Workers = seed >> 8 & 3
 		if len(state) < stateHeader+4 {
 			return
 		}
@@ -405,9 +410,12 @@ func (f *failing) Write(p []byte) (int, error) {
 
 func TestStreamErrors(t *testing.T) {
 	data := lzmatest.NewRNG(1).Noise(nil, 300000, 256)
-	s := NewStream(&failing{left: 2}, usual())
-	if _, err := s.Write(data); err == nil || err.Error() != "full" {
-		t.Error(err)
+	var s *Stream
+	for left := range 3 {
+		s = NewStream(&failing{left: left}, usual())
+		if _, err := s.Write(data); err == nil || err.Error() != "full" {
+			t.Error(err)
+		}
 	}
 	if err := s.Close(); err == nil {
 		t.Error("closed after an error")

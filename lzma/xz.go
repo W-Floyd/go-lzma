@@ -147,8 +147,9 @@ type XZ struct {
 
 	// Workers is on how many goroutines matches are searched for, while another one makes the
 	// output, which is the same with any number. Without them, as with 0, all is done by one. It
-	// needs up to 100 MiB more memory. More than 4 are hardly faster, and with hash chains one
-	// or two can be slower than none. XZEncoder and Split.Compress do not use it.
+	// needs some 20 MiB more memory, and up to 100 MiB until that is collected. More than 4 are
+	// hardly faster, and with hash chains one or two can be slower than none. Split.Compress does
+	// not use it.
 	Workers int
 }
 

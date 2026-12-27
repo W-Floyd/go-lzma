@@ -66,7 +66,7 @@ of a size.
 ### More than one processor for one stream
 
 `Workers` makes liblzma's encoder search for matches on other goroutines, ahead of the one that needs
-them. The output is the same, also for `xz.Program` and `Split`:
+them. The output is the same, also for `xz.Program`, `Split` and `NewEncoder`:
 
 ```go
 e.Workers = 4       // of lzma.XZ
@@ -74,7 +74,8 @@ p.LZMA.Workers = 4  // of xz.Program: for each block
 ```
 
 For 61 MiB of source and programs, preset 6 takes 5.1 s and not 10.3 s, with 90 MB more memory. More than
-4 hardly help.
+4 hardly help. `NewEncoder` gains as much, and its pauses and states are the same with any number. It then
+waits for more input before it codes, at least 1 MiB.
 
 ### Streams, and going on from the middle
 
@@ -97,7 +98,8 @@ err = enc.Resume(w3, at, state, history)   // the same without new memory
 ```
 
 The [format of the state](lzma/STATE.md) does not change. `e.Memory()` says how much an encoder holds:
-about 11 times the dictionary with `bt4`.
+about 11 times the dictionary with `bt4`, and some 20 MiB more with `Workers`. Those also make `Resume`
+faster, which first has to search the history.
 
 `RawReader.Used` has the length of a stream that was read.
 
@@ -174,7 +176,7 @@ the command of XZ Utils or 7-Zip too.
 ## Missing
 
 - Reading several blocks at the same time.
-- `Split` and `Workers` for the SDK's encoders and lzip's, and `Workers` for `XZ.NewEncoder`.
+- `Split` and `Workers` for the SDK's encoders and lzip's.
 - Preset dictionaries, MicroLZMA, and flushing before the end (`--flush-timeout`).
 - Filters that `--block-list` changes from block to block are found by `Search`, but `xz.Program`
   does not have them. Nor does it have `--memlimit-compress`, which can change other options.

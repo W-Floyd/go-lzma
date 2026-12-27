@@ -25,6 +25,9 @@ var (
 // XZEncoder writes what XZ.CompressRaw makes with an end marker, while it gets the input. It
 // holds a dictionary of that, and not all. The sizes of the pieces make no difference.
 //
+// With XZ.Workers, goroutines run only during calls, so one that is not needed any more can be
+// dropped without Close. How many there are makes no difference for the states either.
+//
 // It can pause, and another encoder can go on from there later, with State and Resume. After
 // an error it needs Reset or Resume.
 type XZEncoder struct{ s *liblzma.Stream }
@@ -66,7 +69,7 @@ func (e XZ) StateLen() int {
 	return o.StateLen()
 }
 
-// Memory is about how many bytes an XZEncoder holds, or 0 if the options are not valid.
+// Memory is about how many bytes an XZEncoder holds, with what Workers need, or 0 if the options are not valid.
 func (e XZ) Memory() int64 {
 	o, err := e.options()
 	if err != nil {
@@ -75,7 +78,8 @@ func (e XZ) Memory() int64 {
 	return o.Memory()
 }
 
-// Write takes all of p, but it may wait for more before it codes the last few kilobytes.
+// Write takes all of p, but it may wait for more before it codes the last few kilobytes, or with
+// XZ.Workers the last quarter of a dictionary, and at least 1 MiB.
 func (e *XZEncoder) Write(p []byte) (int, error) { return e.s.Write(p) }
 
 // Close codes what is left and the end marker. It does not close the writer.

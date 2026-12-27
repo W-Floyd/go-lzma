@@ -17,26 +17,34 @@ const (
 
 	// blocks are hashed, searched, and read by the parser at the same time.
 	blocks = 3
+
+	positionSize = 22 // of all in a block but pairs
+	// usualPairs is how many pairs there is room for after a while, for each position. It is
+	// more for few data. Noise of two values has most.
+	usualPairs = 10
 )
 
 // blockSize is how many positions are searched before all goroutines wait for each other. Less
 // data are searched without them.
 var blockSize = 1 << 16
 
-// ahead finds what a finder does for all of the data, with several goroutines and before the
-// parser asks for it. That is possible as what is found does not depend on the parser: to skip
-// changes a finder just like to search.
+// aheadFinder finds what a finder does with several goroutines, and before the parser asks for it.
+// That is possible as what is found does not depend on the parser: to skip changes a finder just
+// like to search.
 type aheadFinder struct {
-	small finder // with only the small tables
-	large finder // with only the main table and next
-	shift int    // of a main hash, for its part
+	small   finder // with only the small tables
+	large   finder // with only the main table and next
+	shift   int    // of a main hash, for its part
+	size    int    // of blocks
+	workers int
 
-	free, hashed, ready chan *block
-	quit                chan struct{}
-	stopped             atomic.Bool
-	running             sync.WaitGroup
+	free, ready chan *block // each has room for all
+	now         *block      // that the parser reads
+	moved       int         // what the starts of blocks count more than positions, modulo the size of an int
 
-	now *block // that the parser reads
+	running sync.WaitGroup
+	quit    chan struct{} // or nil if nothing runs
+	stopped atomic.Bool
 }
 
 // block has the matches of the positions from start on.
@@ -55,18 +63,19 @@ type block struct {
 	count []uint16
 }
 
-func newAhead(data []byte, o Options) *aheadFinder {
+// newAhead is for distances up to most. The data come with start.
+func newAhead(o Options, most int) *aheadFinder {
 	size := blockSize
 	// In next, a block must not overwrite what its first position can reach.
-	f := newFinder(data, o, min(int(o.Dict), len(data))+size)
+	f := newFinder(nil, o, most+size)
 	a := &aheadFinder{
-		small:  *f,
-		large:  *f,
-		shift:  max(0, bits.Len32(f.mask)-bits.Len32(parts-1)),
-		free:   make(chan *block, blocks),
-		hashed: make(chan *block, 1),
-		ready:  make(chan *block, 1),
-		quit:   make(chan struct{}),
+		small:   *f,
+		large:   *f,
+		shift:   max(0, bits.Len32(f.mask)-bits.Len32(parts-1)),
+		size:    size,
+		workers: min(o.Workers, parts),
+		free:    make(chan *block, blocks),
+		ready:   make(chan *block, blocks),
 	}
 	a.small.main, a.small.next = nil, nil
 	a.large.hash2, a.large.hash3 = nil, nil
@@ -75,47 +84,89 @@ func newAhead(data []byte, o Options) *aheadFinder {
 		cut := func() (s []uint32) { s, all = all[:size:size], all[size:]; return s }
 		a.free <- &block{hash: cut(), back2: cut(), back3: cut(), order: cut(), from: cut(), count: make([]uint16, size)}
 	}
-	a.running.Add(2)
-	go a.hashAll(size)
-	go a.searchAll(size, min(o.Workers, parts))
 	return a
 }
 
-// stop returns when nothing reads the data any more.
-func (a *aheadFinder) stop() {
-	a.stopped.Store(true)
-	close(a.quit)
-	a.running.Wait()
+// start lets goroutines search the positions before end that are not yet. Those before from are
+// only entered, as the parser does not ask for them. It goes on until all is done or pause.
+func (a *aheadFinder) start(data []byte, from, end int) {
+	a.small.data, a.large.data = data, data
+	a.quit = make(chan struct{})
+	hashed := make(chan *block, blocks)
+	a.running.Add(2)
+	go a.hashAll(hashed, end, a.quit)
+	go a.searchAll(hashed, from)
 }
 
-func (a *aheadFinder) hashAll(size int) {
+// pause returns when nothing runs. What was found is kept.
+func (a *aheadFinder) pause() {
+	if a.quit != nil {
+		close(a.quit)
+		a.running.Wait()
+		a.quit = nil
+	}
+}
+
+// stop is pause for when nothing is needed any more.
+func (a *aheadFinder) stop() {
+	a.stopped.Store(true)
+	a.pause()
+}
+
+// begin is for other data, of which nothing was searched.
+func (a *aheadFinder) begin() {
+	if a.now != nil {
+		a.free <- a.now
+		a.now = nil
+	}
+	for len(a.ready) > 0 {
+		a.free <- <-a.ready
+	}
+	a.small.pos, a.large.pos = 0, 0
+}
+
+// forget is that of finder.
+func (a *aheadFinder) forget() {
+	a.small.forget()
+	a.large.forget()
+}
+
+// move is for when the first n bytes of the data are dropped.
+func (a *aheadFinder) move(n int) {
+	a.small.pos -= n
+	a.large.pos -= n
+	a.moved += n
+}
+
+func (a *aheadFinder) hashAll(hashed chan<- *block, end int, quit <-chan struct{}) {
 	defer a.running.Done()
-	defer close(a.hashed)
+	defer close(hashed)
 	f := &a.small
-	for f.pos < len(f.data) {
+	for f.pos < end {
+		select {
+		case <-quit:
+			return
+		default:
+		}
 		select {
 		case b := <-a.free:
-			f.room(size)
-			a.hash(b, min(size, len(f.data)-f.pos))
-			select {
-			case a.hashed <- b:
-			case <-a.quit:
-				return
-			}
-		case <-a.quit:
+			f.room(a.size)
+			a.hash(b, min(a.size, end-f.pos))
+			hashed <- b
+		case <-quit:
 			return
 		}
 	}
 }
 
-func (a *aheadFinder) searchAll(size, workers int) {
+func (a *aheadFinder) searchAll(hashed <-chan *block, from int) {
 	defer a.running.Done()
 	f := &a.large
-	for b := range a.hashed {
-		f.room(size)
+	for b := range hashed {
+		f.room(a.size)
 		var next atomic.Int64
 		var all sync.WaitGroup
-		for range workers {
+		for range a.workers {
 			all.Add(1)
 			go func() {
 				defer all.Done()
@@ -125,7 +176,7 @@ func (a *aheadFinder) searchAll(size, workers int) {
 					if i >= parts {
 						return
 					}
-					own.searchPart(b, i, f)
+					own.searchPart(b, i, f, from)
 				}
 			}()
 		}
@@ -135,11 +186,7 @@ func (a *aheadFinder) searchAll(size, workers int) {
 		if f.at += b.n; f.at >= f.ring {
 			f.at -= f.ring
 		}
-		select {
-		case a.ready <- b:
-		case <-a.quit:
-			return
-		}
+		a.ready <- b
 	}
 }
 
@@ -153,7 +200,7 @@ func (f *finder) room(size int) {
 // hash enters the next n positions into the small tables, and divides them by their main hash.
 func (a *aheadFinder) hash(b *block, n int) {
 	f := &a.small
-	b.start, b.n = f.pos, n
+	b.start, b.n = f.pos+a.moved, n
 	hashed := max(0, min(n, len(f.data)-f.pos-f.kind.Hashed()+1))
 	clear(b.count[hashed:n])
 	b.ends = [parts + 1]int{}
@@ -182,8 +229,9 @@ func (a *aheadFinder) hash(b *block, n int) {
 	f.now += uint32(n)
 }
 
-// searchPart does part k of a block. start is the finder at the start of the block.
-func (f *finder) searchPart(b *block, k int, start *finder) {
+// searchPart does part k of a block. start is the finder at the start of the block. Positions before
+// from are only entered.
+func (f *finder) searchPart(b *block, k int, start *finder, from int) {
 	list := b.pairs[k][:0]
 	order := b.order[b.ends[k]:b.ends[k+1]]
 	const soon = 4
@@ -198,6 +246,11 @@ func (f *finder) searchPart(b *block, k int, start *finder) {
 		h := b.hash[i]
 		q := f.main[h]
 		f.main[h] = f.now
+		if f.pos < from {
+			f.insert(q, min(f.nice, len(f.data)-f.pos))
+			b.count[i] = 0
+			continue
+		}
 		had := len(list)
 		list = f.search(list, f.now-b.back2[i], f.now-b.back3[i], q)
 		b.from[i], b.count[i] = uint32(had), uint16(len(list)-had)
@@ -226,7 +279,8 @@ func (f *finder) touchSoon(h, i uint32, start *finder) {
 // find returns the matches at a position, which must not be before that of the last call. They
 // are valid until the next one.
 func (a *aheadFinder) find(pos int) ([]pair, int) {
-	for a.now == nil || pos >= a.now.start+a.now.n {
+	pos += a.moved
+	for a.now == nil || pos-a.now.start >= a.now.n {
 		if a.now != nil {
 			a.free <- a.now
 		}
@@ -240,5 +294,5 @@ func (a *aheadFinder) find(pos int) ([]pair, int) {
 	}
 	from := b.from[i]
 	list := b.pairs[b.hash[i]>>a.shift][from:][:n]
-	return list, a.large.longest(list, pos)
+	return list, a.large.longest(list, pos-a.moved)
 }

@@ -27,9 +27,17 @@ type queue struct {
 
 func newQueue(data []byte, o Options, ring int) *queue {
 	if o.Workers > 0 && len(data) >= blockSize {
-		return &queue{finder: finder{data: data}, ahead: newAhead(data, o)}
+		return &queue{finder: finder{data: data}, final: true, ahead: newAhead(o, min(int(o.Dict), len(data)))}
 	}
 	return &queue{finder: *newFinder(data, o, ring), final: true, pairs: make([]pair, 0, 4*coder.MaxMatch)}
+}
+
+// newStreamQueue is for data that come with begin and later.
+func newStreamQueue(o Options) *queue {
+	if o.Workers > 0 {
+		return &queue{ahead: newAhead(o, int(o.Dict))}
+	}
+	return newQueue(nil, o, int(o.Dict)+1)
 }
 
 // stop must be called if there may be Workers.
@@ -39,16 +47,59 @@ func (q *queue) stop() {
 	}
 }
 
+// pause returns when no goroutine reads the data. Until then they must not change.
+func (q *queue) pause() {
+	if q.ahead != nil {
+		q.ahead.pause()
+	}
+}
+
+func (q *queue) forget() {
+	if q.ahead != nil {
+		q.ahead.forget()
+		return
+	}
+	q.finder.forget()
+}
+
+// searched is where what is not yet in the finder begins. With Workers that can be before pos, as
+// they stop when the parser skips what they had not come to.
+func (q *queue) searched() int {
+	if q.ahead != nil {
+		return q.ahead.small.pos
+	}
+	return q.finder.pos
+}
+
+// move is for when the first n bytes of the data were dropped.
+func (q *queue) move(n int) {
+	q.pos -= n
+	q.finder.pos -= n
+	if q.ahead != nil {
+		q.ahead.move(n)
+	}
+}
+
 // begin is for other data, which start at the current position 0.
 func (q *queue) begin(data []byte) {
 	q.data, q.pos, q.finder.pos = data, 0, 0
 	q.next, q.n = 0, 0
+	if q.ahead != nil {
+		q.ahead.begin()
+	}
 }
 
 // find returns the matches at pos, and the length of the longest, which can be more than in
 // the list. They are valid until the next call.
 func (q *queue) find() ([]pair, int) {
 	if q.ahead != nil {
+		if q.ahead.quit == nil {
+			end := len(q.data)
+			if !q.final {
+				end -= coder.MaxMatch
+			}
+			q.ahead.start(q.data, q.pos, end)
+		}
 		q.pos++
 		return q.ahead.find(q.pos - 1)
 	}

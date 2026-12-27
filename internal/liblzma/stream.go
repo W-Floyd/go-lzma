@@ -42,13 +42,20 @@ type Stream struct {
 	err    error
 }
 
-func (o *Options) slack() int { return max(int(o.Dict)/4, minSlack) }
+// slack is how much input is coded between two moves.
+func (o *Options) slack() int {
+	n := max(int(o.Dict)/4, minSlack)
+	if o.Workers > 0 {
+		// All goroutines wait for each other then.
+		n = max(n, 16*blockSize)
+	}
+	return n
+}
 
 func NewStream(w io.Writer, o Options) *Stream {
-	o.Workers = 0
 	buf := make([]byte, int(o.Dict)+o.slack()+ahead)
 	s := &Stream{buf: buf}
-	s.e = withFinder(newQueue(nil, o, int(o.Dict)+1), o, nil)
+	s.e = withFinder(newStreamQueue(o), o, nil)
 	s.e.Out = make([]byte, 0, drain+1<<10)
 	s.begin(w)
 	return s
@@ -106,7 +113,7 @@ func (s *Stream) PauseAt(pos int64, p []byte) (n int, at int64, ok bool, err err
 			s.write(0)
 			return n, s.before + int64(s.e.p), s.err == nil, s.err
 		}
-		if n == len(p) {
+		if n == len(p) || s.err != nil {
 			return n, 0, false, s.err
 		}
 		if len(s.e.data) == len(s.buf) {
@@ -160,6 +167,7 @@ func (s *Stream) State() ([]byte, error) {
 // on, and says so.
 func (s *Stream) run(pos int64, finished bool) bool {
 	e := s.e
+	defer e.pause()
 	most := len(e.data) - ahead
 	e.final = finished
 	if finished {
@@ -174,6 +182,10 @@ func (s *Stream) run(pos int64, finished bool) bool {
 			return true
 		}
 		if s.err != nil {
+			return false
+		}
+		if e.ahead != nil && !finished && len(e.data) < len(s.buf) && stop > len(e.data) {
+			// It is not worth it to start goroutines for little.
 			return false
 		}
 		if queued := e.normal != nil && len(e.normal.packets) > 0; !queued {
@@ -210,11 +222,10 @@ func (s *Stream) write(more int) {
 // ahead is not coded yet.
 func (s *Stream) slide() {
 	e := s.e
-	n := e.p - int(e.Options.Dict)
+	n := min(e.p, e.searched()) - int(e.Options.Dict)
 	e.data = s.buf[:copy(s.buf, e.data[n:])]
 	e.p -= n
-	e.pos -= n
-	e.finder.pos -= n
+	e.move(n)
 	e.base += uint32(n)
 	s.before += int64(n)
 }
@@ -222,9 +233,14 @@ func (s *Stream) slide() {
 // Memory is about how much a Stream holds.
 func (o *Options) Memory() int64 {
 	n := int64(o.Dict) + int64(o.slack()) + ahead + drain
-	entries := int64(o.mask()) + 1 + int64(o.Dict) + 1
+	ring := int64(o.Dict) + 1
+	if o.Workers > 0 {
+		ring += int64(blockSize)
+		n += blocks * int64(blockSize) * (positionSize + usualPairs*8)
+	}
+	entries := int64(o.mask()) + 1 + ring
 	if o.Finder.tree() {
-		entries += int64(o.Dict) + 1
+		entries += ring
 	}
 	if o.Finder.Hashed() > 2 {
 		entries += size2
