@@ -8,6 +8,9 @@ import (
 	"io"
 	"slices"
 	"sync"
+	"sync/atomic"
+
+	"github.com/W-Floyd/go-lzma/internal/parallel"
 )
 
 // Reader reads the data of a file at any place. Several goroutines can use it at the same
@@ -16,6 +19,13 @@ import (
 // It keeps the last few decoders, so that to read on where a ReadAt ended costs no more
 // than reading in order. Each holds two to three dictionaries at most.
 type Reader struct {
+	// Workers is how many pieces WriteTo decodes at the same time, if it is more than 1. A
+	// piece is a part, or what is from one point to the next.
+	Workers int
+	// MaxMemory is about how much WriteTo may use for Workers. Pieces that need more are
+	// decoded one at a time. 0 means 1 GiB, or 256 MiB on 32-bit systems.
+	MaxMemory int64
+
 	x *Index
 	r io.ReaderAt
 
@@ -79,6 +89,100 @@ func (r *Reader) ReadAt(p []byte, off int64) (n int, err error) {
 		}
 	}
 	return n, nil
+}
+
+// piece is what WriteTo decodes at once.
+type piece struct {
+	from, to int64
+	out      []byte
+	n        int
+	err      error
+}
+
+// WriteTo writes all data to w.
+func (r *Reader) WriteTo(w io.Writer) (written int64, err error) {
+	q := parallel.NewQueue[*piece](max(r.Workers, 1), r.MaxMemory)
+	var stop atomic.Bool
+	defer func() {
+		stop.Store(true)
+		for q.Len() > 0 {
+			q.Pop()
+		}
+	}()
+	give := func(b []byte, err error) error {
+		n, wrong := w.Write(b)
+		written += int64(n)
+		if wrong == nil && n < len(b) {
+			wrong = io.ErrShortWrite
+		}
+		if wrong != nil {
+			return wrong
+		}
+		return err
+	}
+	var buf []byte
+	var free *piece
+	for p, cost := range r.x.pieces {
+		for q.Len() > 0 && !q.Fits(cost) {
+			free = q.Pop()
+			if err := give(free.out[:free.n], free.err); err != nil {
+				return written, err
+			}
+		}
+		if r.Workers > 1 && q.Fits(cost) {
+			if free != nil && int64(cap(free.out)) >= p.to-p.from {
+				p.out = free.out[:p.to-p.from]
+			}
+			free = nil
+			q.Push(p, cost, func() {
+				if stop.Load() {
+					return
+				}
+				if p.out == nil {
+					p.out = make([]byte, p.to-p.from)
+				}
+				p.n, p.err = r.ReadAt(p.out, p.from)
+			})
+			continue
+		}
+		if buf == nil {
+			buf = make([]byte, 1<<18)
+		}
+		for at := p.from; at < p.to; {
+			n, err := r.ReadAt(buf[:min(int64(len(buf)), p.to-at)], at)
+			if err := give(buf[:n], err); err != nil {
+				return written, err
+			}
+			at += int64(n)
+		}
+	}
+	for q.Len() > 0 {
+		p := q.Pop()
+		if err := give(p.out[:p.n], p.err); err != nil {
+			return written, err
+		}
+	}
+	return written, nil
+}
+
+// pieces calls f with all pieces and the memory they need.
+func (x *Index) pieces(f func(p *piece, cost int64) bool) {
+	for i := range x.Parts {
+		part := &x.Parts[i]
+		// A decoder holds up to three dictionaries.
+		window := 3 * min(int64(part.DictSize), part.Size)
+		at := int64(0)
+		for k := 0; k <= len(part.Points); k++ {
+			to := part.Size
+			if k < len(part.Points) {
+				to = part.Points[k].Out
+			}
+			if to > at && !f(&piece{from: part.Start + at, to: part.Start + to}, window+to-at) {
+				return
+			}
+			at = to
+		}
+	}
 }
 
 // short is for data that end before the index says.

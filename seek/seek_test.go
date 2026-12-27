@@ -188,6 +188,17 @@ func read(t *testing.T, x *seek.Index, s sample) {
 	if got, err := io.ReadAll(r.Data()); err != nil || !bytes.Equal(got, s.data) {
 		t.Errorf("all: %d bytes, %v", len(got), err)
 	}
+	for _, c := range []struct {
+		workers int
+		memory  int64
+	}{{0, 0}, {2, 0}, {8, 0}, {3, 1_000_000}, {2, 1}} {
+		r := open()
+		r.Workers, r.MaxMemory = c.workers, c.memory
+		var got bytes.Buffer
+		if n, err := r.WriteTo(&got); err != nil || n != int64(len(s.data)) || !bytes.Equal(got.Bytes(), s.data) {
+			t.Errorf("WriteTo, %v: %d bytes, %v", c, n, err)
+		}
+	}
 	var all sync.WaitGroup
 	for g := range 6 {
 		all.Go(func() {
@@ -248,6 +259,61 @@ func TestDamagedFile(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// limited takes only so much.
+type limited struct {
+	bytes.Buffer
+	left int
+}
+
+func (l *limited) Write(p []byte) (int, error) {
+	n, _ := l.Buffer.Write(p[:min(len(p), l.left)])
+	if l.left -= n; n < len(p) {
+		return n, io.ErrClosedPipe
+	}
+	return n, nil
+}
+
+// What is written before an error does not depend on Workers. No goroutine goes on.
+func TestWriteToErrors(t *testing.T) {
+	for _, s := range samples(t) {
+		if s.name != "xz, blocks" && s.name != "lzip, joined" && s.name != "xz x86" {
+			continue
+		}
+		x, err := s.build(ctx, bytes.NewReader(s.file), int64(len(s.file)), seek.Options{Spacing: 100_000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		damaged := slices.Clone(s.file)
+		for i := range 100 {
+			damaged[len(damaged)*2/3+i] ^= 0x55
+		}
+		for i, c := range []struct {
+			file []byte
+			room int
+		}{{s.file, 0}, {s.file, 1}, {s.file, 250_000}, {damaged, 1 << 30}} {
+			var want []byte
+			var wantErr error
+			for _, workers := range []int{0, 1, 2, 7} {
+				lzmatest.NoGoroutines(t, func() {
+					r, err := x.NewReader(bytes.NewReader(c.file))
+					if err != nil {
+						t.Fatal(err)
+					}
+					r.Workers = workers
+					w := &limited{left: c.room}
+					n, err := r.WriteTo(w)
+					if workers == 0 {
+						want, wantErr = w.Bytes(), err
+					}
+					if err == nil || err != wantErr || n != int64(w.Len()) || !bytes.Equal(w.Bytes(), want) {
+						t.Errorf("%s, %d, %d workers: %d bytes and %v, not %d and %v", s.name, i, workers, n, err, len(want), wantErr)
+					}
+				})
+			}
+		}
 	}
 }
 

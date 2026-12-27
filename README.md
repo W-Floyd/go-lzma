@@ -148,6 +148,10 @@ n, err := r.ReadAt(p, 1<<30)                          // also from several gorou
 io.Copy(w, r.Data())                                  // an io.ReadSeeker
 ```
 
+With `r.Workers`, `r.WriteTo(w)` decodes what is between the points at the same time, so files with only
+one block gain too: 61 MiB with 8 workers take 0.25 s and not 0.5 s. With `Spacing: 8 << 20` it is 0.19 s, but
+then the index is as large as the file.
+
 Blocks of `.xz` and members of `.lz` are found without decoding. In those that are large, as `xz -T1` and
 `lzip` make them, the index has points to go on from. Each has the state of the decoder and up to a
 dictionary of data, so points that are close make a large index. By default they are 4 dictionaries
