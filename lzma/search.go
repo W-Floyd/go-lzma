@@ -35,6 +35,19 @@ type Encoder interface {
 	class(size int) any
 }
 
+// Alike says that two encoders always make the same of data of a size. It is false if one of them
+// refuses its options.
+func Alike(a, b Encoder, size int) bool {
+	if c := a.class(size); c == nil || c != b.class(size) {
+		return false
+	}
+	// A class is only for the blocks that are not shorter than others.
+	if s, ok := a.(SDK); ok && s.BlockSize > 0 && size > s.BlockSize && size%s.BlockSize > 0 {
+		return a.class(size%s.BlockSize) == b.class(size%s.BlockSize)
+	}
+	return true
+}
+
 // job is what to do besides the options of an encoder.
 type job struct {
 	two    bool // LZMA2

@@ -84,3 +84,44 @@ func TestFindFile(t *testing.T) {
 		t.Error("found what made damaged data")
 	}
 }
+
+func TestAlike(t *testing.T) {
+	plain := lzmatest.Mixed(lzmatest.NewRNG(6), 300_000)
+	xz, sdk := XZ5_8_5.Preset(6, false), SDKRelease(2301).Level(5)
+	blocks := sdk
+	blocks.BlockSize = 200_000
+	xzWith := func(f func(e *XZ)) XZ { e := xz; f(&e); return e }
+	sdkWith := func(e SDK, f func(e *SDK)) SDK { f(&e); return e }
+	for name, c := range map[string]struct {
+		a, b  Encoder
+		alike bool
+	}{
+		"itself":              {xz, xz, true},
+		"release":             {xz, xzWith(func(e *XZ) { e.Release = XZ5_0_0 }), true},
+		"workers":             {xz, xzWith(func(e *XZ) { e.Workers = 3 }), true},
+		"nice":                {xz, xzWith(func(e *XZ) { e.Nice = 65 }), false},
+		"depth":               {xz, xzWith(func(e *XZ) { e.Depth = 5 }), false},
+		"dictionary":          {xz, xzWith(func(e *XZ) { e.DictSize = 1 << 17 }), false},
+		"refused":             {xzWith(func(e *XZ) { e.Nice = 1 }), xzWith(func(e *XZ) { e.Nice = 1 }), false},
+		"another program":     {xz, sdk, false},
+		"SDK":                 {sdk, sdkWith(sdk, func(e *SDK) { e.Release = 1900 }), true},
+		"SDK fast bytes":      {sdk, sdkWith(sdk, func(e *SDK) { e.FastBytes = 33 }), false},
+		"SDK blocks":          {sdk, blocks, false},
+		"SDK other blocks":    {blocks, sdkWith(blocks, func(e *SDK) { e.BlockSize = 150_000 }), false},
+		"SDK blocks and size": {blocks, sdkWith(blocks, func(e *SDK) { e.Stream = true }), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if Alike(c.a, c.b, len(plain)) != c.alike || Alike(c.b, c.a, len(plain)) != c.alike {
+				t.Error("want", c.alike)
+			}
+			if c.alike {
+				a, err := c.a.Compress2(nil, plain)
+				b, err2 := c.b.Compress2(nil, plain)
+				if err != nil || err2 != nil || !bytes.Equal(a, b) {
+					t.Error("another output", err, err2)
+				}
+			}
+		})
+	}
+}

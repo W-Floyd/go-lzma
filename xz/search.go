@@ -345,16 +345,34 @@ func (f *foundStream) sevenZip(plain []byte) {
 				if err != nil || !bytes.Equal(out, f.bytes) {
 					continue
 				}
-				if out, err = q.Compress(nil, plain); err == nil && bytes.Equal(out, f.bytes) {
-					f.SevenZip = &q
-					return
+				if !f.madeBy(q, plain) {
+					// It is known what the encoders do that were found, but not what this does.
+					if out, err = q.Compress(nil, plain); err != nil || !bytes.Equal(out, f.bytes) {
+						if left--; left == 0 {
+							return
+						}
+						continue
+					}
 				}
-				if left--; left == 0 {
-					return
-				}
+				f.SevenZip = &q
+				return
 			}
 		}
 	}
+}
+
+// madeBy says if one of the encoders, which are known to make all blocks, does the same as that
+// of p.
+func (f *foundStream) madeBy(p SevenZip, plain []byte) bool {
+	e, _, _, err := p.plan(int64(len(plain)))
+	return err == nil && slices.ContainsFunc(append([]lzma.Encoder{f.Encoder}, f.Others...), func(g lzma.Encoder) bool {
+		for _, b := range f.blocks {
+			if !b.Stored && !lzma.Alike(e, g, len(b.filtered)) {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 const lastUnthreaded = lzma.XZ5_4_7
