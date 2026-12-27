@@ -126,9 +126,13 @@ func TestReader(t *testing.T) {
 				file = append(file, make([]byte, i%3*4)...)
 				want = append(want, in.Data...)
 			}
-			got, err := io.ReadAll(NewReader(bytes.NewReader(file)))
-			if err != nil || !bytes.Equal(got, want) {
-				t.Errorf("%d bytes of %d, %v", len(got), len(want), err)
+			for _, workers := range []int{0, 1, 2, 5} {
+				r := NewReader(bytes.NewReader(file))
+				r.Workers = workers
+				got, err := io.ReadAll(r)
+				if err != nil || !bytes.Equal(got, want) {
+					t.Errorf("%d workers: %d bytes of %d, %v", workers, len(got), len(want), err)
+				}
 			}
 		})
 	}

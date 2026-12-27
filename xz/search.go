@@ -125,8 +125,8 @@ func parse(file []byte, limit int64) (streams []*foundStream, plain []byte, err 
 			s = &foundStream{Stream: Stream{Check: c}}
 			from = r.in.n - headerSize
 		},
-		block: func(raw []byte, h blockHeader) {
-			b := foundBlock{Block: Block{HeaderSize: len(raw), WithSizes: h.packed >= 0 && h.size >= 0}}
+		block: func(header int, h blockHeader) {
+			b := foundBlock{Block: Block{HeaderSize: header, WithSizes: h.packed >= 0 && h.size >= 0}}
 			for _, f := range h.filters[:len(h.filters)-1] {
 				g := Filter{ID: FilterID(f.id)}
 				if f.id == filter.Delta {

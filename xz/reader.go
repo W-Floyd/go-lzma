@@ -11,6 +11,7 @@ import (
 
 	"github.com/W-Floyd/go-lzma/internal/coder"
 	"github.com/W-Floyd/go-lzma/internal/filter"
+	"github.com/W-Floyd/go-lzma/internal/parallel"
 )
 
 // input counts what is read.
@@ -48,6 +49,16 @@ func unexpected(err error) error {
 
 // Reader reads .xz files, also several that follow each other, with zeros between them.
 type Reader struct {
+	// Workers is how many blocks are decoded at the same time, if it is more than 1 when
+	// reading begins. What Read gives is the same. It is only for blocks whose headers have
+	// their sizes, as xz writes them with several threads; others are decoded one at a time. Read
+	// then reads several blocks of the input before it gives anything. Goroutines end with their
+	// block, also if the Reader is dropped, and the input is used only during calls of Read.
+	Workers int
+	// MaxMemory is about how much compressed and decoded data Workers may hold. Blocks that
+	// need more are decoded as without them. 0 means 1 GiB, or 256 MiB on 32-bit systems.
+	MaxMemory int64
+
 	in    input
 	err   error
 	check Check
@@ -62,13 +73,17 @@ type Reader struct {
 	sum     sum
 	lz      *coder.Decoder2
 
+	jobs *parallel.Queue[*job]
+	out  []byte // of a block that is decoded
+	free *job
+
 	seen *observer
 }
 
 // observer gets what Reader drops.
 type observer struct {
 	stream  func(Check)
-	block   func(raw []byte, h blockHeader)
+	block   func(header int, h blockHeader)
 	packet  func(coder.Packet)
 	chunk   func(coder.Chunk)
 	padding func(n int) // after a stream
@@ -77,6 +92,7 @@ type observer struct {
 const (
 	atStart  = iota // of a stream that must be there
 	atHeader        // of a block, or at the index
+	atBlock         // whose header was read
 	inBlock
 )
 
@@ -89,29 +105,71 @@ func (r *Reader) Read(p []byte) (int, error) {
 	if len(p) == 0 {
 		return 0, nil
 	}
-	for r.err == nil {
-		switch r.state {
-		case atStart:
-			r.err = r.start()
-		case atHeader:
-			r.err = r.next()
-		case inBlock:
-			n, err := r.data.Read(p)
-			r.sum.write(p[:n])
-			r.size += int64(n)
-			if r.flags.size >= 0 && r.size > r.flags.size {
-				err = ErrCorrupt
-			}
-			if err == io.EOF {
-				err = r.end()
-			}
-			r.err = err
-			if n > 0 {
+	for {
+		if len(r.out) > 0 {
+			n := copy(p, r.out)
+			r.out = r.out[n:]
+			return n, nil
+		}
+		had := 0
+		if r.jobs != nil {
+			had = r.jobs.Len()
+		}
+		if had == 0 && r.err != nil {
+			return 0, r.err
+		}
+		if had == 0 && r.state == inBlock {
+			if n := r.read(p); n > 0 {
 				return n, nil
+			}
+			continue
+		}
+		// At least one block is read for the one that was given, and more while there is
+		// nothing to give.
+		for r.err == nil && r.state != inBlock && (r.jobs == nil || r.jobs.Len() <= had || !r.jobs.Ready()) {
+			if r.state == atBlock && r.ahead() && !r.jobs.Fits(r.cost()) {
+				break
+			}
+			r.err = r.step()
+		}
+		if r.jobs != nil && r.jobs.Len() > 0 {
+			if j := r.jobs.Pop(); j.good {
+				r.out, r.free = j.out, j
+			} else {
+				r.again(j)
 			}
 		}
 	}
-	return 0, r.err
+}
+
+// step reads what is between the data of blocks.
+func (r *Reader) step() error {
+	switch r.state {
+	case atStart:
+		return r.start()
+	case atHeader:
+		return r.next()
+	}
+	if r.ahead() {
+		return r.push()
+	}
+	return r.open()
+}
+
+// read gives data of the block, and sets err.
+func (r *Reader) read(p []byte) int {
+	n, err := r.data.Read(p)
+	r.size += int64(n)
+	if r.flags.size >= 0 && r.size > r.flags.size {
+		n -= int(r.size - r.flags.size)
+		err = ErrCorrupt
+	}
+	r.sum.write(p[:n])
+	if err == io.EOF {
+		err = r.end()
+	}
+	r.err = err
+	return n
 }
 
 func (r *Reader) start() error {
@@ -150,13 +208,24 @@ func (r *Reader) next() error {
 		return err
 	}
 	r.header = len(b)
+	r.flags, r.state = h, atBlock
+	return nil
+}
+
+// open prepares to read the data of the block.
+func (r *Reader) open() error {
+	h := r.flags
 	dict, err := h.filters[len(h.filters)-1].dict()
 	if err != nil {
 		return err
 	}
 	r.lz.W = r.lz.W[:0]
 	r.lz.Start = 0
-	r.lz.Reset2(&r.in, dict)
+	in := io.Reader(&r.in)
+	if h.packed >= 0 {
+		in = &limited{&r.in, h.packed}
+	}
+	r.lz.Reset2(in, dict)
 	r.data = coder.NewReader(&r.lz.Decoder, r.lz.Run2)
 	for i := len(h.filters) - 2; i >= 0; i-- {
 		f, err := newFilter(h.filters[i])
@@ -167,10 +236,25 @@ func (r *Reader) next() error {
 	}
 	if r.seen != nil {
 		r.lz.Trace, r.lz.TraceChunk = r.seen.packet, r.seen.chunk
-		r.seen.block(b, h)
+		r.seen.block(r.header, h)
 	}
-	r.flags, r.size, r.sum, r.state = h, 0, newSum(r.check), inBlock
+	r.size, r.sum, r.state = 0, newSum(r.check), inBlock
 	return nil
+}
+
+// limited is a block of a known size, behind which it must not go on.
+type limited struct {
+	r    io.Reader
+	left int64
+}
+
+func (l *limited) Read(p []byte) (int, error) {
+	if l.left == 0 {
+		return 0, ErrCorrupt
+	}
+	n, err := l.r.Read(p[:min(int64(len(p)), l.left)])
+	l.left -= int64(n)
+	return n, err
 }
 
 // dict is the size of the dictionary if f is LZMA2.
