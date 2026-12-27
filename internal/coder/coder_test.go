@@ -77,29 +77,33 @@ func TestPackets(t *testing.T) {
 		}
 		e.Flush()
 
-		d := Decoder{Dict: 1 << 30}
-		var got []Packet
-		d.Trace = func(p Packet) { got = append(got, p) }
-		d.Reset(props)
-		d.SetBytes(e.Out)
-		if err := d.Begin(); err != nil {
-			t.Fatal(err)
-		}
-		// In steps, so that matches go over the limit.
-		for limit := 0; limit < len(data); {
-			limit = min(limit+1+r.N(300), len(data))
-			if err := d.Run(limit); err != nil {
+		for _, traced := range []bool{false, true} {
+			d := Decoder{Dict: 1 << 30}
+			var got []Packet
+			if traced {
+				d.Trace = func(p Packet) { got = append(got, p) }
+			}
+			d.Reset(props)
+			d.SetBytes(e.Out)
+			if err := d.Begin(); err != nil {
 				t.Fatal(err)
 			}
-		}
-		if err := d.Finish(true); err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(d.W, data) || len(d.Rest()) != 0 || d.Ended != marker {
-			t.Fatalf("seed %d: wrong data", seed)
-		}
-		if fmt.Sprint(got) != fmt.Sprint(want) {
-			t.Fatalf("seed %d: other packets", seed)
+			// In steps, so that matches go over the limit.
+			for limit := 0; limit < len(data); {
+				limit = min(limit+1+r.N(300), len(data))
+				if err := d.Run(limit); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := d.Finish(true); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(d.W, data) || len(d.Rest()) != 0 || d.Ended != marker {
+				t.Fatalf("seed %d: wrong data", seed)
+			}
+			if traced && fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Fatalf("seed %d: other packets", seed)
+			}
 		}
 	}
 }

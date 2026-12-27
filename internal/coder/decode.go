@@ -298,6 +298,19 @@ func (d *Decoder) Run(limit int) error {
 				return err
 			}
 		}
+		if d.Trace == nil && d.source.end-d.source.pos >= spare {
+			// W grows only as there is input for it.
+			if err := d.quick(min(limit, len(d.W)+piece)); err != nil {
+				return err
+			}
+			if d.Ended {
+				break
+			}
+			if d.left > 0 {
+				d.copy(limit)
+			}
+			continue
+		}
 		had := len(d.W)
 		err := d.packet()
 		if d.source.pos > d.source.end {
