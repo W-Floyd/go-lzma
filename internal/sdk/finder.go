@@ -10,7 +10,7 @@ import (
 	"github.com/W-Floyd/go-lzma/internal/coder"
 )
 
-type pair struct{ n, dist uint32 } // dist is the distance less 1
+type pair = coder.Pair
 
 const (
 	size2   = 1 << 10
@@ -228,10 +228,10 @@ func (f *finder) find() (list []pair, longest int) {
 		return list, 0
 	}
 	last := list[len(list)-1]
-	longest = int(last.n)
+	longest = int(last.N)
 	if longest == f.fb {
 		most := cur[:min(coder.MaxMatch, avail)]
-		longest += coder.Same(f.data[f.pos-1-int(last.dist)-1+longest:], most[longest:])
+		longest += coder.Same(f.data[f.pos-1-int(last.Dist)-1+longest:], most[longest:])
 	}
 	return list, longest
 }
@@ -244,7 +244,7 @@ func (f *finder) findSingle(limit int) []pair {
 	best := f.hashed - 1
 	r := uint32(0)
 	if f.reaches(q2) && f.data[q2-1] == cur[0] {
-		list = append(list, pair{2, uint32(f.pos) - q2})
+		list = append(list, pair{N: 2, Dist: uint32(f.pos) - q2})
 		switch {
 		case f.hashed == 3:
 			r = q2
@@ -253,12 +253,12 @@ func (f *finder) findSingle(limit int) []pair {
 		}
 	}
 	if r == 0 && f.reaches(q3) && f.data[q3-1] == cur[0] {
-		list = append(list, pair{3, uint32(f.pos) - q3})
+		list = append(list, pair{N: 3, Dist: uint32(f.pos) - q3})
 		r = q3
 	}
 	if r != 0 {
 		n := coder.Same(f.data[r-1:], cur[:limit])
-		list[len(list)-1].n = uint32(n)
+		list[len(list)-1].N = uint32(n)
 		best = max(best, n)
 		if n == limit {
 			f.insert(q, limit)
@@ -280,18 +280,18 @@ func (f *finder) findOld(limit int) []pair {
 	best, r := 1, uint32(0)
 	if f.hashed == 2 {
 		if f.reaches(q) && f.data[q+1] != cur[2] {
-			list = append(list, pair{2, uint32(f.pos) - q})
+			list = append(list, pair{N: 2, Dist: uint32(f.pos) - q})
 			best = 2
 		}
 	} else if f.reaches(q2) && f.data[q2-1] == cur[0] {
-		list = append(list, pair{2, uint32(f.pos) - q2})
+		list = append(list, pair{N: 2, Dist: uint32(f.pos) - q2})
 		best, r = 2, q2
 	}
 	if f.reaches(q3) && f.data[q3-1] == cur[0] {
 		if q3 == q2 {
 			list = list[:0]
 		}
-		list = append(list, pair{3, uint32(f.pos) - q3})
+		list = append(list, pair{N: 3, Dist: uint32(f.pos) - q3})
 		best, r = 3, q3
 	}
 	if r != 0 && r == q {
@@ -324,7 +324,7 @@ func (f *finder) findThreaded(avail, limit int) []pair {
 		if len(far) == 0 {
 			return f.reaches(q)
 		}
-		return uint32(f.pos)-q < far[0].dist
+		return uint32(f.pos)-q < far[0].Dist
 	}
 	var before [room]pair
 	n := 0
@@ -336,15 +336,15 @@ func (f *finder) findThreaded(avail, limit int) []pair {
 	}
 	three := false
 	if usable(q2) {
-		before[0] = pair{2, uint32(f.pos) - q2}
+		before[0] = pair{N: 2, Dist: uint32(f.pos) - q2}
 		n = 1
 		if f.hashed > 3 && f.data[q2+1] == cur[2] {
-			before[0].n = long(q2)
+			before[0].N = long(q2)
 			three = true
 		}
 	}
 	if !three && usable(q3) {
-		before[n] = pair{long(q3), uint32(f.pos) - q3}
+		before[n] = pair{N: long(q3), Dist: uint32(f.pos) - q3}
 		n++
 	}
 	copy(list[room-n:], before[:n])
@@ -374,54 +374,9 @@ func (f *finder) insert(q uint32, limit int) {
 }
 
 func (f *finder) chain(c uint32, limit, best int, list []pair) []pair {
-	f.next[f.at] = c
-	cur := f.data[f.pos : f.pos+limit]
-	for cut := f.cut; cut > 0 && f.reaches(c); cut-- {
-		old := f.data[c-1:]
-		if old[best] == cur[best] {
-			if n := coder.Same(old, cur); n > best {
-				best = n
-				list = append(list, pair{uint32(n), uint32(f.pos) - c})
-				if n == limit {
-					break
-				}
-			}
-		}
-		c = f.next[f.slot(c)]
-	}
-	return list
+	return coder.Chain(f.data, f.next, f.pos, f.at, f.ring, uint32(f.pos)+1, uint32(f.dict), c, f.cut, limit, best, list)
 }
 
 func (f *finder) descend(c uint32, limit, best int, list []pair) []pair {
-	cur := f.data[f.pos : f.pos+limit]
-	smaller, greater := &f.next[2*f.at], &f.next[2*f.at+1]
-	lenS, lenG := 0, 0
-	for cut := f.cut; cut > 0 && f.reaches(c); cut-- {
-		i := 2 * f.slot(c)
-		children := f.next[i : i+2 : i+2]
-		old := f.data[c-1:]
-		n := min(lenS, lenG)
-		if old[n] == cur[n] {
-			n += coder.Same(old[n:], cur[n:])
-			if n > best {
-				best = n
-				list = append(list, pair{uint32(n), uint32(f.pos) - c})
-			}
-			if n == limit {
-				*smaller, *greater = children[0], children[1]
-				return list
-			}
-		}
-		if old[n] < cur[n] {
-			*smaller = c
-			smaller = &children[1]
-			c, lenS = children[1], n
-		} else {
-			*greater = c
-			greater = &children[0]
-			c, lenG = children[0], n
-		}
-	}
-	*smaller, *greater = 0, 0
-	return list
+	return coder.Tree(f.data, f.next, f.pos, f.at, f.ring, uint32(f.pos)+1, uint32(f.dict), c, f.cut, limit, best, list)
 }

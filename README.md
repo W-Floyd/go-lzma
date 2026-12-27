@@ -60,7 +60,8 @@ The output does not depend on the machine. With the same options, few releases d
 | LZMA SDK | 4.23 to 4.27 / 4.30, 4.32 / 4.34 to 4.43 / 4.49, 4.57 / 4.58 / 4.59 to 17.00 / 17.01 to 18.05 / 18.06 on |
 
 What the levels mean changed more often, and so did what is around the data. `Same` has the
-releases that never differ from an encoder.
+releases that never differ from an encoder. `lzma.Alike` says if two encoders make the same of data
+of a size.
 
 ### More than one processor for one stream
 

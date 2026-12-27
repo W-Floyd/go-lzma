@@ -205,7 +205,7 @@ func (n *normal) parse() {
 	list, longest := n.encoder.matches, n.longest
 	if longest >= n.nice {
 		n.skip(longest - 1)
-		n.give(match(list[len(list)-1].dist, longest))
+		n.give(match(list[len(list)-1].Dist, longest))
 		return
 	}
 	cur := n.data[p]
@@ -257,11 +257,11 @@ func (n *normal) parse() {
 	}
 	base := matchPrice + coder.Price0(n.IsRep[state])
 	for l, i := max(repLens[0]+1, 2), 0; l <= longest; l++ {
-		for int(list[i].n) < l {
+		for int(list[i].N) < l {
 			i++
 		}
-		if price := base + n.matchPrice(uint32(l), list[i].dist, ps); price < c[l].price {
-			c[l].set(price, 0, list[i].dist+4)
+		if price := base + n.matchPrice(uint32(l), list[i].Dist, ps); price < c[l].price {
+			c[l].set(price, 0, list[i].Dist+4)
 		}
 	}
 
@@ -412,10 +412,10 @@ func (n *normal) extend(p, at, end int) int {
 	if longest > limit {
 		longest = limit
 		i := 0
-		for int(list[i].n) < limit {
+		for int(list[i].N) < limit {
 			i++
 		}
-		list[i].n = uint32(limit)
+		list[i].N = uint32(limit)
 		list = list[:i+1]
 	}
 	if longest < start {
@@ -424,31 +424,31 @@ func (n *normal) extend(p, at, end int) int {
 	end = n.raise(end, at+longest)
 	base := matchPrice + coder.Price0(n.IsRep[state])
 	i := 0
-	for int(list[i].n) < start {
+	for int(list[i].N) < start {
 		i++
 	}
 	prices := &n.matchLen.prices[ps&15]
 	for t := start; t <= longest; i++ {
 		m := list[i]
 		// The distance costs the same from the last class of lengths on.
-		for ; t <= int(m.n) && t < coder.MinMatch+coder.LenStates-1; t++ {
-			if total := base + n.matchPrice(uint32(t), m.dist, ps); total < c[at+t].price {
-				c[at+t].set(total, uint32(at), m.dist+4)
+		for ; t <= int(m.N) && t < coder.MinMatch+coder.LenStates-1; t++ {
+			if total := base + n.matchPrice(uint32(t), m.Dist, ps); total < c[at+t].price {
+				c[at+t].set(total, uint32(at), m.Dist+4)
 			}
 		}
-		if t <= int(m.n) {
-			far := base + n.distPrice(coder.LenStates-1, m.dist)
-			prices := prices[:m.n+1]
+		if t <= int(m.N) {
+			far := base + n.distPrice(coder.LenStates-1, m.Dist)
+			prices := prices[:m.N+1]
 			cells := c[at:][:len(prices)]
 			for ; t < len(prices); t++ {
 				if total := far + prices[t]; total < cells[t].price {
-					cells[t].set(total, uint32(at), m.dist+4)
+					cells[t].set(total, uint32(at), m.Dist+4)
 				}
 			}
 		}
-		if l := int(m.n); l+3 <= full && same2(data, q+l+1, m.dist) {
-			total := base + n.matchPrice(m.n, m.dist, ps)
-			end = n.long(q, at, end, l, full, m.dist, m.dist+4, coder.AfterMatch(state), total)
+		if l := int(m.N); l+3 <= full && same2(data, q+l+1, m.Dist) {
+			total := base + n.matchPrice(m.N, m.Dist, ps)
+			end = n.long(q, at, end, l, full, m.Dist, m.Dist+4, coder.AfterMatch(state), total)
 		}
 	}
 	return end

@@ -6,8 +6,6 @@ package liblzma
 import (
 	"encoding/binary"
 	"hash/crc32"
-	"math/bits"
-	"unsafe"
 
 	"github.com/W-Floyd/go-lzma/internal/coder"
 )
@@ -36,7 +34,7 @@ func (f Finder) Hashed() int {
 
 func (f Finder) tree() bool { return f >= BT2 }
 
-type pair struct{ n, dist uint32 } // dist is the distance less 1
+type pair = coder.Pair
 
 const (
 	size2 = 1 << 10
@@ -241,10 +239,10 @@ func (f *finder) longest(list []pair, pos int) int {
 		return 0
 	}
 	last := list[len(list)-1]
-	n := int(last.n)
+	n := int(last.N)
 	if n == f.nice {
 		most := f.data[pos:min(len(f.data), pos+coder.MaxMatch)]
-		n += coder.Same(f.data[pos-int(last.dist)-1+n:], most[n:])
+		n += coder.Same(f.data[pos-int(last.Dist)-1+n:], most[n:])
 	}
 	return n
 }
@@ -260,21 +258,21 @@ func (f *finder) search(list []pair, q2, q3, q uint32) []pair {
 		best = 2
 		if f.reaches(q2) && f.data[f.old(q2)] == cur[0] {
 			best = coder.Same(f.data[f.old(q2):], cur[:limit])
-			list = append(list, pair{uint32(best), f.now - q2 - 1})
+			list = append(list, pair{N: uint32(best), Dist: f.now - q2 - 1})
 		}
 	case HC4, BT4:
 		r := uint32(0)
 		if f.reaches(q2) && f.data[f.old(q2)] == cur[0] {
 			best, r = 2, q2
-			list = append(list, pair{2, f.now - q2 - 1})
+			list = append(list, pair{N: 2, Dist: f.now - q2 - 1})
 		}
 		if q3 != q2 && f.reaches(q3) && f.data[f.old(q3)] == cur[0] {
 			best, r = 3, q3
-			list = append(list, pair{3, f.now - q3 - 1})
+			list = append(list, pair{N: 3, Dist: f.now - q3 - 1})
 		}
 		if r != 0 {
 			best = coder.Same(f.data[f.old(r):], cur[:limit])
-			list[len(list)-1].n = uint32(best)
+			list[len(list)-1].N = uint32(best)
 		}
 	}
 	if len(list) > had && best == limit {
@@ -310,108 +308,10 @@ func (f *finder) insert(q uint32, limit int) {
 	}
 }
 
-// chain is like tree in what it leaves out.
 func (f *finder) chain(c uint32, limit, best int, list []pair) []pair {
-	f.next[f.at] = c
-	_, _ = f.data[f.pos:f.pos+limit], f.next[:f.ring]
-	cur := unsafe.Pointer(&f.data[f.pos])
-	next := unsafe.Pointer(&f.next[0])
-	at, ring := f.at, f.ring
-	now, dict := f.now, uint32(f.dict)
-	if best >= limit {
-		return list
-	}
-	first, last := load8(cur, 0), load8(cur, best)
-	for k := f.depth; k > 0; k-- {
-		back := int(now - c)
-		if uint32(back) > dict {
-			break
-		}
-		old := unsafe.Add(cur, -back)
-		i := at - back
-		i += ring & (i >> (bits.UintSize - 1))
-		c = *(*uint32)(unsafe.Add(next, i*4))
-		if load8(old, best) != last || load8(old, 0) != first {
-			continue
-		}
-		if n := same(old, cur, 1, limit); n > best {
-			best = n
-			list = append(list, pair{uint32(n), uint32(back - 1)})
-			if n == limit {
-				break
-			}
-			last = load8(cur, best)
-		}
-	}
-	return list
+	return coder.Chain(f.data, f.next, f.pos, f.at, f.ring, f.now, uint32(f.dict), c, f.depth, limit, best, list)
 }
 
-// tree puts pos into the tree whose root was c, and adds to list what is longer than best.
-// It is most of the time of an encoder, so it does without bounds checks: what is no more than
-// dict back is in data, and has its place in next.
 func (f *finder) tree(c uint32, limit, best int, list []pair) []pair {
-	_, _ = f.data[f.pos:f.pos+limit], f.next[:2*f.ring]
-	cur := unsafe.Pointer(&f.data[f.pos])
-	next := unsafe.Pointer(&f.next[0])
-	at, ring := f.at, f.ring
-	now, dict := f.now, uint32(f.dict)
-	smaller := (*uint32)(unsafe.Add(next, at*8))
-	greater := (*uint32)(unsafe.Add(next, at*8+4))
-	lenS, lenG := 0, 0
-	for k := f.depth; k > 0; k-- {
-		back := int(now - c)
-		if uint32(back) > dict {
-			break
-		}
-		i := at - back
-		if i < 0 {
-			i += ring
-		}
-		n := min(lenS, lenG)
-		children := (*[2]uint32)(unsafe.Add(next, i*8))
-		old := unsafe.Add(cur, -back)
-		a, b := load8(old, n), load8(cur, n)
-		if a == b {
-			n = same(old, cur, n+1, limit)
-			if n > best {
-				best = n
-				list = append(list, pair{uint32(n), uint32(back - 1)})
-			}
-			if n >= limit {
-				*smaller, *greater = children[0], children[1]
-				return list
-			}
-			a, b = load8(old, n), load8(cur, n)
-		}
-		if a < b {
-			*smaller = c
-			smaller = &children[1]
-			c, lenS = children[1], n
-		} else {
-			*greater = c
-			greater = &children[0]
-			c, lenG = children[0], n
-		}
-	}
-	*smaller, *greater = 0, 0
-	return list
-}
-
-// same goes on from n to where a and b differ, or to limit.
-func same(a, b unsafe.Pointer, n, limit int) int {
-	for ; n+8 <= limit; n += 8 {
-		if x := load64(a, n) ^ load64(b, n); x != 0 {
-			return n + bits.TrailingZeros64(x)/8
-		}
-	}
-	for n < limit && load8(a, n) == load8(b, n) {
-		n++
-	}
-	return n
-}
-
-func load8(p unsafe.Pointer, n int) byte { return *(*byte)(unsafe.Add(p, n)) }
-
-func load64(p unsafe.Pointer, n int) uint64 {
-	return binary.LittleEndian.Uint64((*[8]byte)(unsafe.Add(p, n))[:])
+	return coder.Tree(f.data, f.next, f.pos, f.at, f.ring, f.now, uint32(f.dict), c, f.depth, limit, best, list)
 }

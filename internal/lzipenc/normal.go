@@ -251,7 +251,7 @@ func (n *normal) parse() {
 	list, longest := n.matches, n.longest
 	if longest >= n.Limit {
 		n.skip(longest - 1)
-		n.give(match(list[len(list)-1].dist, longest))
+		n.give(match(list[len(list)-1].Dist, longest))
 		return
 	}
 	c := &n.nodes
@@ -276,10 +276,10 @@ func (n *normal) parse() {
 	matchCost += n.t.Zero(n.IsRep[state])
 	offerMatches := func(from int) {
 		for l, i := from, 0; l <= longest; l++ {
-			for list[i].n < l {
+			for int(list[i].N) < l {
 				i++
 			}
-			n.offer(l, matchCost+n.matchCost(l, list[i].dist, ps), l, list[i].dist+4, 0)
+			n.offer(l, matchCost+n.matchCost(l, list[i].Dist, ps), l, list[i].Dist+4, 0)
 		}
 	}
 	if old && longest > repLens[best] {
@@ -418,19 +418,19 @@ func (n *normal) steps(p, at, end int) int {
 		end = n.long(q, at, end, l, full, d, uint32(i), coder.AfterRep(state), base+n.repLen.of(l, ps))
 	}
 	list, longest := n.matches, n.longest
-	if longest < first || longest > limit || longest == 2 && list[len(list)-1].dist >= n.refuse {
+	if longest < first || longest > limit || longest == 2 && list[len(list)-1].Dist >= n.refuse {
 		return end
 	}
 	end = n.extend(end, at+longest)
 	i := 0
 	for l := first; l <= longest; l++ {
-		for list[i].n < l {
+		for int(list[i].N) < l {
 			i++
 		}
-		d := list[i].dist
+		d := list[i].Dist
 		total := matchCost + n.matchCost(l, d, ps)
 		n.offer(at+l, total, l, d+4, 0)
-		if !old && l == list[i].n {
+		if !old && l == int(list[i].N) {
 			end = n.long(q, at, end, l, full, d, d+4, coder.AfterMatch(state), total)
 		}
 	}

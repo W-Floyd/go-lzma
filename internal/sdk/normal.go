@@ -183,7 +183,7 @@ func (n *normal) parse() {
 	list, longest := n.encoder.matches, n.longest
 	if longest >= n.FB {
 		n.skip(longest - 1)
-		n.give(match(list[len(list)-1].dist, longest))
+		n.give(match(list[len(list)-1].Dist, longest))
 		return
 	}
 	cur, back := n.data[p], n.data[p-int(reps[0])-1]
@@ -227,10 +227,10 @@ func (n *normal) parse() {
 	}
 	base := matchPrice + n.t.Zero(n.IsRep[state])
 	for l, i := max(repLens[0]+1, 2), 0; l <= longest; l++ {
-		for int(list[i].n) < l {
+		for int(list[i].N) < l {
 			i++
 		}
-		n.offer(l, base+n.matchPrice(uint32(l), list[i].dist, ps), l, list[i].dist+4, 0)
+		n.offer(l, base+n.matchPrice(uint32(l), list[i].Dist, ps), l, list[i].Dist+4, 0)
 	}
 
 	at := 1
@@ -376,10 +376,10 @@ func (n *normal) extend(p, at, last int) int {
 	if longest > limit {
 		longest = limit
 		i := 0
-		for int(list[i].n) < limit {
+		for int(list[i].N) < limit {
 			i++
 		}
-		list[i].n = uint32(limit)
+		list[i].N = uint32(limit)
 		list = list[:i+1]
 	}
 	if longest < start {
@@ -388,14 +388,14 @@ func (n *normal) extend(p, at, last int) int {
 	last = n.raise(last, at+longest)
 	base := matchPrice + n.t.Zero(n.IsRep[state])
 	i := 0
-	for int(list[i].n) < start {
+	for int(list[i].N) < start {
 		i++
 	}
 	for t := start; t <= longest; t++ {
-		d := list[i].dist
+		d := list[i].Dist
 		total := base + n.matchPrice(uint32(t), d, ps)
 		n.offer(at+t, total, t, d+4, 0)
-		if t == int(list[i].n) {
+		if t == int(list[i].N) {
 			last = n.long(q, at, last, t, full, d, d+4, coder.AfterMatch(state), total)
 			i++
 		}

@@ -11,10 +11,7 @@ import (
 	"github.com/W-Floyd/go-lzma/internal/coder"
 )
 
-type pair struct {
-	n    int
-	dist uint32 // less 1
-}
+type pair = coder.Pair
 
 // finder looks for matches at one position after the other. Positions in the tables are
 // from 1 on, and 0 is none.
@@ -103,12 +100,14 @@ func (f *finder) find() ([]pair, int) {
 		return list, 0
 	}
 	last := &list[len(list)-1]
-	if last.n == f.limit && last.n < coder.MaxMatch {
+	n := int(last.N)
+	if n == f.limit && n < coder.MaxMatch {
 		p := f.pos - 1
 		most := min(coder.MaxMatch, len(f.data)-p)
-		last.n += coder.Same(f.data[p-int(last.dist)-1+last.n:], f.data[p+last.n:p+most])
+		n += coder.Same(f.data[p-int(last.Dist)-1+n:], f.data[p+n:p+most])
+		last.N = uint32(n)
 	}
-	return list, last.n
+	return list, n
 }
 
 // skip goes on by n without a search.
@@ -149,57 +148,33 @@ func (f *finder) search(want bool) []pair {
 	floor := 1
 	if f.engine < 114 {
 		if f.reaches(c2) {
-			list = append(list, pair{2, uint32(f.pos) - c2})
+			list = append(list, pair{N: 2, Dist: uint32(f.pos) - c2})
 			floor = 2
 		}
 		if f.reaches(c3) && f.data[c3-1] == b[0] {
-			list = append(list, pair{3, uint32(f.pos) - c3})
+			list = append(list, pair{N: 3, Dist: uint32(f.pos) - c3})
 			floor = 3
 		}
 		return f.tree(c, b, floor, list)
 	}
 	r := uint32(0)
 	if f.reaches(c2) && f.data[c2-1] == b[0] {
-		list = append(list, pair{2, uint32(f.pos) - c2})
+		list = append(list, pair{N: 2, Dist: uint32(f.pos) - c2})
 		r = c2
 	}
 	if c3 != c2 && f.reaches(c3) && f.data[c3-1] == b[0] {
-		list = append(list, pair{3, uint32(f.pos) - c3})
+		list = append(list, pair{N: 3, Dist: uint32(f.pos) - c3})
 		r = c3
 	}
 	if r != 0 {
 		floor = coder.Same(f.data[r-1:], b)
-		list[len(list)-1].n = floor
+		list[len(list)-1].N = uint32(floor)
 	}
 	return f.tree(c, b, max(floor, 3), list)
 }
 
 func (f *finder) tree(c uint32, b []byte, floor int, list []pair) []pair {
-	less, more := &f.cells[2*f.at], &f.cells[2*f.at+1]
-	first, second := 0, 0
-	for budget := f.budget; budget > 0 && f.reaches(c); budget-- {
-		cLess, cMore := f.children(c)
-		old := f.data[c-1:]
-		l := min(first, second)
-		l += coder.Same(old[l:], b[l:])
-		if l > floor {
-			floor = l
-			list = append(list, pair{l, uint32(f.pos) - c})
-		}
-		if l == len(b) {
-			*less, *more = *cLess, *cMore
-			return list
-		}
-		if old[l] < b[l] {
-			*less = c
-			less, c, first = cMore, *cMore, l
-		} else {
-			*more = c
-			more, c, second = cLess, *cLess, l
-		}
-	}
-	*less, *more = 0, 0
-	return list
+	return coder.Tree(f.data, f.cells, f.pos, f.at, f.ring, uint32(f.pos)+1, uint32(f.dict), c, f.budget, len(b), floor, list)
 }
 
 // oldest is search of the engines up to 1.4.
@@ -233,7 +208,7 @@ func (f *finder) oldest(n int, list []pair, want bool) []pair {
 		l += coder.Same(old[l:], b[l:])
 		if want && l > floor {
 			floor = l
-			list = append(list, pair{l, uint32(f.pos) - c})
+			list = append(list, pair{N: uint32(l), Dist: uint32(f.pos) - c})
 		}
 		cLess, cMore := f.children(c)
 		if l == n {

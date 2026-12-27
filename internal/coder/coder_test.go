@@ -84,7 +84,8 @@ func TestPackets(t *testing.T) {
 				d.Trace = func(p Packet) { got = append(got, p) }
 			}
 			d.Reset(props)
-			d.SetBytes(e.Out)
+			behind := seed % 3 * 50
+			d.SetBytes(append(e.Out[:len(e.Out):len(e.Out)], make([]byte, behind)...))
 			if err := d.Begin(); err != nil {
 				t.Fatal(err)
 			}
@@ -95,10 +96,15 @@ func TestPackets(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if marker && seed%4 == 0 {
+				if err := d.Run(len(data) + 1); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if err := d.Finish(true); err != nil {
 				t.Fatal(err)
 			}
-			if !bytes.Equal(d.W, data) || len(d.Rest()) != 0 || d.Ended != marker {
+			if !bytes.Equal(d.W, data) || len(d.Rest()) != behind || d.Ended != marker {
 				t.Fatalf("seed %d: wrong data", seed)
 			}
 			if traced && fmt.Sprint(got) != fmt.Sprint(want) {

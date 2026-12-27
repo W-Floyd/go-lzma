@@ -274,16 +274,16 @@ func (e *encoder) fast() coder.Packet {
 	m, d := e.longest, uint32(0)
 	list := e.matches
 	if len(list) > 0 {
-		d = list[len(list)-1].dist
+		d = list[len(list)-1].Dist
 	}
 	if m >= e.FB {
 		e.skip(m - 1)
 		return match(d, m)
 	}
 	if m >= 2 {
-		for len(list) > 1 && m == int(list[len(list)-2].n)+1 && farther(list[len(list)-2].dist, d) {
+		for len(list) > 1 && m == int(list[len(list)-2].N)+1 && farther(list[len(list)-2].Dist, d) {
 			list = list[:len(list)-1]
-			m, d = int(list[len(list)-1].n), list[len(list)-1].dist
+			m, d = int(list[len(list)-1].N), list[len(list)-1].Dist
 		}
 		if m == 2 && d >= 128 {
 			m = 1
@@ -302,7 +302,7 @@ func (e *encoder) fast() coder.Packet {
 	}
 	e.matches, e.longest = e.find()
 	if m2 := e.longest; m2 >= 2 {
-		d2 := e.matches[len(e.matches)-1].dist
+		d2 := e.matches[len(e.matches)-1].Dist
 		if m2 >= m && d2 < d || m2 == m+1 && !farther(d, d2) || m2 > m+1 ||
 			m2+1 >= m && m >= 3 && farther(d2, d) {
 			return literal
