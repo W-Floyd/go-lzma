@@ -19,6 +19,8 @@ type Target struct {
 	// the encoder ends as if the output was wrong.
 	Enough  int
 	Reached bool
+	// Progress, if there is one, gets how much more was coded.
+	Progress func(n int)
 
 	same  int // so much of the output is known to be right
 	base  int // where the output of the range coder begins in Want, for LZMA2

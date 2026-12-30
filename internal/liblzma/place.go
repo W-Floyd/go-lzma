@@ -54,6 +54,7 @@ func (e *encoder) take(out int, c *chunks) Place {
 // apart.
 func EncodePlaces(ctx context.Context, data []byte, o Options, k Kind, spacing int) ([]byte, []Place, error) {
 	e := newEncoder(data, o, nil)
+	e.progress = coder.ProgressOf(ctx)
 	defer e.stop()
 	var places []Place
 	var out []byte
@@ -89,6 +90,7 @@ func (e *encoder) upTo(ctx context.Context, out []byte, c *chunks, stop int) ([]
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
+			e.tell()
 		}
 		switch {
 		case c != nil:
@@ -99,6 +101,7 @@ func (e *encoder) upTo(ctx context.Context, out []byte, c *chunks, stop int) ([]
 			e.put(e.packet())
 		}
 	}
+	e.tell()
 	return out, nil
 }
 
@@ -150,6 +153,7 @@ func EncodePart(ctx context.Context, dst, data []byte, o Options, k Kind, from, 
 			return nil, err
 		}
 	}
+	e.progress, e.told = coder.ProgressOf(ctx), pos-before
 	dst, err := e.upTo(ctx, dst, c, stop-before)
 	switch {
 	case err != nil:

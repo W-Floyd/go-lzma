@@ -135,6 +135,8 @@ checked with sums. The [format](lzma/SPLIT.md) does not change.
 
 Blocks of `.xz` and members of plzip are always made in parallel.
 
+`lzma.WithProgress` gives a context that tells how far a search, `Split` or `CompressSplit` is.
+
 ## Reading from the middle
 
 Package `seek` has indexes with which reading can begin anywhere in a file:

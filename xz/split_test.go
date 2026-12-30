@@ -7,11 +7,51 @@ import (
 	"bytes"
 	"context"
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	"github.com/W-Floyd/go-lzma/internal/lzmatest"
 	"github.com/W-Floyd/go-lzma/lzma"
 )
+
+func TestProgress(t *testing.T) {
+	data := lzmatest.Words(lzmatest.NewRNG(4), 900_000)
+	one := New(lzma.XZ5_8_5, 6, false)
+	one.Threaded = false
+	blocks := one
+	blocks.BlockSize = 200_000
+	for name, p := range map[string]Program{"one block": one, "several": blocks} {
+		file, err := p.Compress(nil, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sum, calls atomic.Int64
+		ctx := lzma.WithProgress(context.Background(), func(n int) {
+			if n <= 0 {
+				t.Errorf("%s: %d more", name, n)
+			}
+			sum.Add(int64(n))
+			calls.Add(1)
+		})
+		check := func(what string, out []byte, err error) {
+			if err != nil || !bytes.Equal(out, file) {
+				t.Errorf("%s, %s: another output, %v", name, what, err)
+			}
+			if n := sum.Swap(0); n != 900_000 {
+				t.Errorf("%s, %s: %d bytes in all", name, what, n)
+			}
+			if n := calls.Swap(0); n < 4 {
+				t.Errorf("%s, %s: told %d times", name, what, n)
+			}
+		}
+		r, _, err := Search{}.Find(ctx, file)
+		check("search", file, err)
+		out, s, err := r.Split(ctx, nil, data, 1<<18)
+		check("split", out, err)
+		out, err = r.CompressSplit(ctx, nil, data, s, 4)
+		check("from the splits", out, err)
+	}
+}
 
 func TestSplit(t *testing.T) {
 	ctx := context.Background()

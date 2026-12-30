@@ -39,6 +39,17 @@ type encoder struct {
 	longest int
 
 	normal *normal // or nil
+
+	progress func(n int) // or nil
+	told     int         // p, the last time
+}
+
+// tell calls progress.
+func (e *encoder) tell() {
+	if e.progress != nil && e.p > e.told {
+		e.progress(e.p - e.told)
+		e.told = e.p
+	}
 }
 
 // newEncoder is for all data. After it, stop must be called.
@@ -48,6 +59,9 @@ func newEncoder(data []byte, o Options, target *coder.Target) *encoder {
 
 func withFinder(f *queue, o Options, target *coder.Target) *encoder {
 	e := &encoder{Options: o, queue: f, target: target}
+	if target != nil {
+		e.progress = target.Progress
+	}
 	if o.Normal {
 		e.normal = &normal{encoder: e, counted: o.Nice - 1, posMask: 1<<o.Props.PB - 1, nice: o.Nice}
 	}
@@ -101,12 +115,16 @@ func Encode(dst, data []byte, o Options, marker bool, target *coder.Target) []by
 	if len(data) > 0 {
 		e.first()
 	}
-	for e.p < len(data) {
+	for i := 0; e.p < len(data); i++ {
 		e.put(e.packet())
 		if !target.Due(e.Out) {
 			return nil
 		}
+		if i%4096 == 0 {
+			e.tell()
+		}
 	}
+	e.tell()
 	if marker {
 		e.end()
 	}
@@ -130,6 +148,7 @@ func Encode2(dst, data []byte, o Options, target *coder.Target) []byte {
 		if dst = e.chunk(dst); dst == nil {
 			return nil
 		}
+		e.tell()
 	}
 	dst = append(dst, coder.ChunkEnd)
 	if !target.Begins(dst) {

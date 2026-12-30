@@ -214,7 +214,7 @@ func (d *sample) madeBy(ctx context.Context, e Encoder) bool {
 			return false
 		}
 	}
-	t := &coder.Target{Ctx: ctx, Want: d.packed}
+	t := &coder.Target{Ctx: ctx, Want: d.packed, Progress: coder.ProgressOf(ctx)}
 	out := e.encode(d.job, (*b)[:0], d.plain, t)
 	if out == nil {
 		return false

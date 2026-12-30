@@ -224,6 +224,7 @@ func (f *foundStream) find(ctx context.Context, s lzma.Search) error {
 	if err != nil {
 		return err
 	}
+	progress := coder.ProgressOf(ctx)
 	// Those that also make the other blocks.
 	for _, e := range found {
 		if parallel.Each(ctx, s.Workers, len(f.blocks), func(i int) bool {
@@ -232,6 +233,9 @@ func (f *foundStream) find(ctx context.Context, s lzma.Search) error {
 				return true
 			}
 			out, err := e.Compress2(nil, b.filtered)
+			if progress != nil {
+				progress(len(b.filtered))
+			}
 			return err == nil && bytes.Equal(out, b.packed)
 		}) {
 			f.Others = append(f.Others, e)
