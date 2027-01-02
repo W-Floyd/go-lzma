@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"sync"
 
@@ -181,6 +182,10 @@ func (s Search) find(ctx context.Context, d sample) ([]Encoder, error) {
 	workers := s.Workers
 	if workers < 1 {
 		workers = min(parallel.Workers(0), 8)
+		if math.MaxInt == math.MaxInt32 {
+			// An encoder's tables may take over 100 MiB, and there are 4 GiB at most.
+			workers = 1
+		}
 	}
 	parallel.Each(ctx, workers, len(some), func(i int) bool {
 		good[i] = d.madeBy(ctx, some[i])

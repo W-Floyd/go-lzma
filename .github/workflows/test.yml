@@ -24,7 +24,8 @@ jobs:
           cache: false # there are no dependencies
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - run: go test ./...
+      # The default 10 minutes may be too few on 386.
+      - run: go test -timeout 30m ./...
   race:
     runs-on: ubuntu-latest
     strategy:
