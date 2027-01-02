@@ -47,10 +47,10 @@ func TestSplit(t *testing.T) {
 					var s *Split
 					var err, err2 error
 					if kind == "LZMA2" {
-						want, err = one.Compress2(nil, src)
+						want, err = one.Compress2(context.Background(), nil, src)
 						got, s, err2 = e.Split2(ctx, []byte("a"), src, 1)
 					} else {
-						want, err = one.CompressRaw(nil, src, kind != "raw")
+						want, err = one.CompressRaw(context.Background(), nil, src, kind != "raw")
 						got, s, err2 = e.Split(ctx, []byte("a"), src, kind != "raw", 1)
 					}
 					if err != nil || err2 != nil || !bytes.Equal(got[1:], want) {

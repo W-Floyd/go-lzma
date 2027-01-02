@@ -5,6 +5,7 @@ package lzip
 
 import (
 	"bytes"
+	"context"
 	"testing"
 
 	"github.com/W-Floyd/go-lzma/internal/lzmatest"
@@ -39,7 +40,7 @@ func TestFind(t *testing.T) {
 		}
 		t.Run(want, func(t *testing.T) {
 			t.Parallel()
-			file, err := p.Compress(nil, mixed)
+			file, err := p.Compress(context.Background(), nil, mixed)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -54,7 +55,7 @@ func TestFind(t *testing.T) {
 				t.Errorf("%v of %d", all[0], len(all))
 			}
 			for i := 0; i < len(all); i += 1 + len(all)/7 {
-				if again, err := all[i].Compress(nil, plain); err != nil || !bytes.Equal(again, file) {
+				if again, err := all[i].Compress(context.Background(), nil, plain); err != nil || !bytes.Equal(again, file) {
 					t.Errorf("%v gives another file, %v", all[i], err)
 				}
 			}
@@ -66,7 +67,7 @@ func TestFindNothing(t *testing.T) {
 	plain := lzmatest.Mixed(lzmatest.NewRNG(2), 50000)
 	p := New(Lzip, 0, 6)
 	p.MatchLength = 24
-	file, _ := p.Compress(nil, plain)
+	file, _ := p.Compress(context.Background(), nil, plain)
 	if all, _, err := (Search{}).Find(t.Context(), file); err != lzma.ErrNotFound {
 		t.Error(all, err)
 	}

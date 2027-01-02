@@ -15,6 +15,7 @@ import (
 type Target struct {
 	Ctx  context.Context
 	Want []byte
+	Any  bool // all output is right, so only Ctx stops the encoder
 	// Enough, if it is not 0, is after how many right bytes to stop. Reached is then set, and
 	// the encoder ends as if the output was wrong.
 	Enough  int
@@ -27,6 +28,9 @@ type Target struct {
 	skip  bool
 	calls int
 }
+
+// Until is a Target that allows everything until ctx is done.
+func Until(ctx context.Context) *Target { return &Target{Ctx: ctx, Any: true} }
 
 // every is how much the output grows between two comparisons.
 const every = 32
@@ -44,13 +48,16 @@ func (t *Target) Due(out []byte) bool {
 	if t == nil {
 		return true
 	}
-	if t.calls++; t.calls%4096 == 0 && t.Ctx != nil && t.Ctx.Err() != nil {
+	if t.calls++; t.calls%256 == 0 && t.Ctx != nil && t.Ctx.Err() != nil {
 		return false
 	}
-	return t.skip || t.base+len(out)-t.same < every || t.compare(out, t.base)
+	return t.Any || t.skip || t.base+len(out)-t.same < every || t.compare(out, t.base)
 }
 
 func (t *Target) compare(out []byte, base int) bool {
+	if t.Any {
+		return true
+	}
 	end := base + len(out)
 	if end > len(t.Want) {
 		return false
@@ -73,7 +80,7 @@ func (t *Target) Is(out []byte) bool { return len(out) == len(t.Want) && t.Begin
 // Chunk tells that the range coder begins a chunk of LZMA2 behind out. Due gets then only
 // what is in the chunk, without its header.
 func (t *Target) Chunk(out []byte) bool {
-	if t == nil {
+	if t == nil || t.Any {
 		return true
 	}
 	if !t.compare(out, 0) || len(out) == len(t.Want) {
@@ -106,7 +113,7 @@ func Same(a, b []byte) int {
 // At tells that the range coder begins at an offset of Want. Due gets then only what is
 // behind that.
 func (t *Target) At(base int) bool {
-	if t == nil {
+	if t == nil || t.Any {
 		return true
 	}
 	t.base, t.skip = base, false

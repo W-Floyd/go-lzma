@@ -3,6 +3,8 @@
 
 package lzma
 
+import "context"
+
 // Alone has the options of "lzma e" of the SDK for a file of a size, or -1 for standard input.
 func (r SDKRelease) Alone(size int64) SDK {
 	e := SDK{Release: r, Props: Props{3, 0, 2}, DictSize: 1 << 23, Algorithm: Normal, Finder: BT4, FastBytes: 128, Stream: true}
@@ -49,12 +51,12 @@ func Utils(level int) SDK {
 
 // Compress appends a .lzma file to dst as the programs above make it of a file: its size is in
 // the header.
-func (e SDK) Compress(dst, src []byte) ([]byte, error) {
-	return Recipe{Header: Header{e.Props, e.HeaderDict(), int64(len(src))}, Encoder: e}.Compress(dst, src)
+func (e SDK) Compress(ctx context.Context, dst, src []byte) ([]byte, error) {
+	return Recipe{Header: Header{e.Props, e.HeaderDict(), int64(len(src))}, Encoder: e}.Compress(ctx, dst, src)
 }
 
 // CompressStream appends a .lzma file to dst as the programs above make it of their standard
 // input: the size is not in the header, and there is an end marker.
-func (e SDK) CompressStream(dst, src []byte) ([]byte, error) {
-	return Recipe{Header: Header{e.Props, e.HeaderDict(), -1}, Marker: true, Encoder: e}.Compress(dst, src)
+func (e SDK) CompressStream(ctx context.Context, dst, src []byte) ([]byte, error) {
+	return Recipe{Header: Header{e.Props, e.HeaderDict(), -1}, Marker: true, Encoder: e}.Compress(ctx, dst, src)
 }

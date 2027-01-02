@@ -4,6 +4,7 @@
 package xz
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -26,7 +27,7 @@ func allSevenZip(t *testing.T) (all []lzmatest.Compressor) {
 				Args:    slices.Concat([]string{"a", "-txz", "-an", "-so"}, args, []string{"IN"}),
 				Command: true,
 				Compress: func(dst, src []byte) []byte {
-					out, err := p.Compress(dst, src)
+					out, err := p.Compress(context.Background(), dst, src)
 					if err != nil {
 						t.Error(err)
 					}

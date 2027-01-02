@@ -4,6 +4,7 @@
 package xz
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"runtime"
@@ -220,8 +221,8 @@ func (p Program) cut(n, block int64) (sizes []int64) {
 }
 
 // Compress appends the .xz file to dst that the program makes of a file src.
-func (p Program) Compress(dst, src []byte) ([]byte, error) {
-	return p.compress(dst, src, func(_ int, dst, in []byte) ([]byte, error) { return p.LZMA.Compress2(dst, in) })
+func (p Program) Compress(ctx context.Context, dst, src []byte) ([]byte, error) {
+	return p.compress(dst, src, func(_ int, dst, in []byte) ([]byte, error) { return p.LZMA.Compress2(ctx, dst, in) })
 }
 
 func (p Program) compress(dst, src []byte, compress func(i int, dst, in []byte) ([]byte, error)) ([]byte, error) {
@@ -230,7 +231,7 @@ func (p Program) compress(dst, src []byte, compress func(i int, dst, in []byte) 
 		return dst, err
 	}
 	// To find wrong options before there are blocks.
-	if _, err := p.LZMA.Compress2(nil, nil); err != nil {
+	if _, err := p.LZMA.Compress2(context.Background(), nil, nil); err != nil {
 		return dst, err
 	}
 	return writeBlocks(dst, src, p.Check, p.cut(int64(len(src)), block), func(int) layout { return l }, compress)

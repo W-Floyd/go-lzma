@@ -5,6 +5,7 @@ package xz
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"io"
 	"strings"
@@ -25,7 +26,7 @@ func programs(t testing.TB) (all []lzmatest.Compressor) {
 			Args:    append([]string{"-c"}, strings.Fields(args)...),
 			Command: true,
 			Compress: func(dst, src []byte) []byte {
-				out, err := p.Compress(dst, src)
+				out, err := p.Compress(context.Background(), dst, src)
 				if err != nil {
 					t.Error(err)
 				}
@@ -101,7 +102,7 @@ func TestCompareStored(t *testing.T) {
 			r, _ := lzma.ParseXZRelease(strings.Split(c.Name, "_")[0])
 			p := New(r, 1, false)
 			p.Threaded, p.BlockSize = true, 24<<20
-			c.Compress = func(dst, src []byte) []byte { dst, _ = p.Compress(dst, src); return dst }
+			c.Compress = func(dst, src []byte) []byte { dst, _ = p.Compress(context.Background(), dst, src); return dst }
 			all = append(all, c)
 		}
 	}
@@ -136,4 +137,25 @@ func TestReader(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCanceled(t *testing.T) {
+	data := lzmatest.Words(lzmatest.NewRNG(5), 400_000)
+	one, seven := New(lzma.XZ5_8_5, 6, false), NewSevenZip(2301, 5)
+	blocks := one
+	blocks.BlockSize = 100_000
+	file, err := blocks.Compress(t.Context(), nil, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _, err := Search{}.Find(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lzmatest.Canceled(t, map[string]func(ctx context.Context) ([]byte, error){
+		"one block": func(ctx context.Context) ([]byte, error) { return one.Compress(ctx, nil, data) },
+		"blocks":    func(ctx context.Context) ([]byte, error) { return blocks.Compress(ctx, nil, data) },
+		"recipe":    func(ctx context.Context) ([]byte, error) { return r.Compress(ctx, nil, data) },
+		"7-Zip":     func(ctx context.Context) ([]byte, error) { return seven.Compress(ctx, nil, data) },
+	})
 }

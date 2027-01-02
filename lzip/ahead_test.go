@@ -5,6 +5,7 @@ package lzip
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -24,7 +25,7 @@ func workers(n int, memory int64) func(io.Reader) io.Reader {
 
 func aheadFiles(t testing.TB) map[string][]byte {
 	compress := func(p Program, data []byte) []byte {
-		file, err := p.Compress(nil, data)
+		file, err := p.Compress(context.Background(), nil, data)
 		if err != nil {
 			t.Fatal(err)
 		}

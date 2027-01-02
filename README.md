@@ -18,20 +18,20 @@ Package `xz` has the command `xz` with its options, `lzip` has lzip and its rela
 has the encoders themselves and `.lzma` files.
 
 ```go
-file, err := xz.New(lzma.XZ5_8_5, 6, false).Compress(nil, data) // xz -6
+file, err := xz.New(lzma.XZ5_8_5, 6, false).Compress(ctx, nil, data) // xz -6
 
 p := xz.New(lzma.XZ5_2_5, 9, true)                              // xz -9e
 p.Filters = []xz.Filter{{ID: xz.X86}}                           // --x86
 p.Check = xz.CRC32                                              // --check=crc32
 p.Threaded = true                                               // -T0
 
-file, err = xz.NewSevenZip(2301, 9).Compress(nil, data)         // 7z a -txz -mx=9
+file, err = xz.NewSevenZip(2301, 9).Compress(ctx, nil, data)    // 7z a -txz -mx=9
 
-file, err = lzip.New(lzip.Plzip, 113, 9).Compress(nil, data)    // plzip -9
+file, err = lzip.New(lzip.Plzip, 113, 9).Compress(ctx, nil, data)    // plzip -9
 
-file, err = lzma.XZ5_8_5.Preset(6, false).Compress(nil, data)   // xz --format=lzma
-file, err = lzma.Utils(7).Compress(nil, data)                   // lzma of LZMA Utils
-file, err = lzma.SDKRelease(1900).Alone(size).Compress(nil, data) // lzma e of the SDK
+file, err = lzma.XZ5_8_5.Preset(6, false).Compress(ctx, nil, data)   // xz --format=lzma
+file, err = lzma.Utils(7).Compress(ctx, nil, data)              // lzma of LZMA Utils
+file, err = lzma.SDKRelease(1900).Alone(size).Compress(ctx, nil, data) // lzma e of the SDK
 
 r := xz.NewReader(f)         // any .xz file
 r := lzip.NewReader(f)       // any .lz file
@@ -169,7 +169,7 @@ LZMA and LZMA2 in other formats. The [format of the index](seek/INDEX.md) does n
 ```go
 recipe, data, err := xz.Search{}.Find(ctx, file) // lzma.ErrNotFound if nothing does
 fmt.Println(recipe)                              // xz 5.8.5 -9e --check=crc32
-again, err := recipe.Compress(nil, data)         // the same file
+again, err := recipe.Compress(ctx, nil, data)    // the same file
 
 recipe, data, err := lzma.Search{}.Find(ctx, file, 1<<30)  // .lzma, up to 1 GB
 programs, data, err := lzip.Search{}.Find(ctx, file)       // all that do

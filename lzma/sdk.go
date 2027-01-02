@@ -4,6 +4,7 @@
 package lzma
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"strings"
@@ -195,23 +196,22 @@ func (e SDK) String() string {
 }
 
 // CompressRaw appends LZMA without a header to dst, with an end marker if marker is set.
-func (e SDK) CompressRaw(dst, src []byte, marker bool) ([]byte, error) {
-	o, err := e.options(len(src))
-	if err != nil {
+func (e SDK) CompressRaw(ctx context.Context, dst, src []byte, marker bool) ([]byte, error) {
+	if _, err := e.options(len(src)); err != nil {
 		return dst, err
 	}
-	return sdk.Encode(dst, src, o, marker, nil), nil
+	return compress(ctx, e, job{marker: marker, size: len(src)}, dst, src)
 }
 
 // Compress2 appends LZMA2 to dst. Releases have it from 9.04 on.
-func (e SDK) Compress2(dst, src []byte) ([]byte, error) {
+func (e SDK) Compress2(ctx context.Context, dst, src []byte) ([]byte, error) {
 	if e.Release != 0 && e.Release < 904 || e.Props.LC+e.Props.LP > 4 || e.BlockSize < 0 {
 		return dst, ErrOptions
 	}
 	if _, err := e.options(0); err != nil {
 		return dst, err
 	}
-	return e.encode(job{two: true, size: len(src)}, dst, src, nil), nil
+	return compress(ctx, e, job{two: true, size: len(src)}, dst, src)
 }
 
 // Reduced is e with the dictionary that the release takes for data of a size, if it knows that

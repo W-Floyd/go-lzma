@@ -4,6 +4,7 @@
 package lzma
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"testing"
@@ -31,9 +32,9 @@ func compressorsXZ(t *testing.T, r XZRelease, format string, presets ...int) (al
 			Compress: func(dst, src []byte) (out []byte) {
 				var err error
 				if format == "alone" {
-					out, err = e.Compress(dst, src)
+					out, err = e.Compress(context.Background(), dst, src)
 				} else {
-					out, err = e.Compress2(dst, src)
+					out, err = e.Compress2(context.Background(), dst, src)
 				}
 				if err != nil {
 					t.Error(err)
@@ -131,9 +132,9 @@ func TestCompareOptionsXZ(t *testing.T) {
 				fmt.Sprint("lp=", e.Props.LP), fmt.Sprint("pb=", e.Props.PB)},
 			Compress: func(dst, src []byte) []byte {
 				if format == "raw1" {
-					dst, _ = e.CompressRaw(dst, src, true)
+					dst, _ = e.CompressRaw(context.Background(), dst, src, true)
 				} else {
-					dst, _ = e.Compress2(dst, src)
+					dst, _ = e.Compress2(context.Background(), dst, src)
 				}
 				return dst
 			},

@@ -4,6 +4,7 @@
 package lzma
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -286,28 +287,26 @@ func roundDict(n uint32) uint32 {
 
 // Compress appends the .lzma file to dst that lzma_alone_encoder makes of src, which the
 // programs lzma and xz --format=lzma write too.
-func (e XZ) Compress(dst, src []byte) ([]byte, error) {
+func (e XZ) Compress(ctx context.Context, dst, src []byte) ([]byte, error) {
 	dst = Header{Props: e.Props, DictSize: roundDict(e.DictSize), Size: -1}.Append(dst)
-	return e.CompressRaw(dst, src, true)
+	return e.CompressRaw(ctx, dst, src, true)
 }
 
 // CompressRaw appends LZMA without a header to dst, with an end marker if marker is set, as
 // raw encoders do by default.
-func (e XZ) CompressRaw(dst, src []byte, marker bool) ([]byte, error) {
-	o, err := e.options()
-	if err != nil {
+func (e XZ) CompressRaw(ctx context.Context, dst, src []byte, marker bool) ([]byte, error) {
+	if _, err := e.options(); err != nil {
 		return dst, err
 	}
-	return liblzma.Encode(dst, src, o, marker, nil), nil
+	return compress(ctx, e, job{marker: marker, size: len(src)}, dst, src)
 }
 
 // Compress2 appends LZMA2 to dst.
-func (e XZ) Compress2(dst, src []byte) ([]byte, error) {
-	o, err := e.options()
-	if err != nil {
+func (e XZ) Compress2(ctx context.Context, dst, src []byte) ([]byte, error) {
+	if _, err := e.options(); err != nil {
 		return dst, err
 	}
-	return liblzma.Encode2(dst, src, o, nil), nil
+	return compress(ctx, e, job{two: true, size: len(src)}, dst, src)
 }
 
 func (e XZ) encode(j job, dst, src []byte, target *coder.Target) []byte {

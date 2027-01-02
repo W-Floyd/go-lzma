@@ -92,7 +92,10 @@ func (s Search) Find(ctx context.Context, file []byte) (Recipe, []byte, error) {
 		}
 		f.program(from)
 		if f.Program == nil {
-			f.sevenZip(from)
+			f.sevenZip(ctx, from)
+			if err := ctx.Err(); err != nil {
+				return recipe, plain, err
+			}
 		}
 		recipe.Streams = append(recipe.Streams, f.Stream)
 	}
@@ -232,7 +235,7 @@ func (f *foundStream) find(ctx context.Context, s lzma.Search) error {
 			if i == first || b.Stored {
 				return true
 			}
-			out, err := e.Compress2(nil, b.filtered)
+			out, err := e.Compress2(ctx, nil, b.filtered)
 			if progress != nil {
 				progress(len(b.filtered))
 			}
@@ -315,7 +318,7 @@ func (f *foundStream) program(plain []byte) {
 }
 
 // sevenZip sets that for the stream of plain, if there is one.
-func (f *foundStream) sevenZip(plain []byte) {
+func (f *foundStream) sevenZip(ctx context.Context, plain []byte) {
 	if f.Padding != 0 || len(f.Blocks) == 0 {
 		return
 	}
@@ -345,13 +348,13 @@ func (f *foundStream) sevenZip(plain []byte) {
 					}
 					q.Threads = i % 3
 				}
-				out, err := q.compress(nil, plain, f.recorded)
+				out, err := q.compress(ctx, nil, plain, f.recorded)
 				if err != nil || !bytes.Equal(out, f.bytes) {
 					continue
 				}
 				if !f.madeBy(q, plain) {
 					// It is known what the encoders do that were found, but not what this does.
-					if out, err = q.Compress(nil, plain); err != nil || !bytes.Equal(out, f.bytes) {
+					if out, err = q.Compress(ctx, nil, plain); err != nil || !bytes.Equal(out, f.bytes) {
 						if left--; left == 0 {
 							return
 						}
@@ -383,8 +386,8 @@ const lastUnthreaded = lzma.XZ5_4_7
 
 // Compress appends the file to dst that the recipe was found for, if src is what that holds.
 // The error is lzma.ErrOptions if src does not have the size for it.
-func (r Recipe) Compress(dst, src []byte) ([]byte, error) {
-	out, _, err := r.compress(dst, src, func(_ int, e lzma.Encoder, dst, in []byte) ([]byte, error) { return e.Compress2(dst, in) })
+func (r Recipe) Compress(ctx context.Context, dst, src []byte) ([]byte, error) {
+	out, _, err := r.compress(dst, src, func(_ int, e lzma.Encoder, dst, in []byte) ([]byte, error) { return e.Compress2(ctx, dst, in) })
 	return out, err
 }
 

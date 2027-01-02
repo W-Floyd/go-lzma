@@ -74,49 +74,49 @@ func samples(t testing.TB) (all []sample) {
 		return p
 	}
 
-	xz1 := ok(program(func(p *xz.Program) {}).Compress(nil, mixed))
+	xz1 := ok(program(func(p *xz.Program) {}).Compress(context.Background(), nil, mixed))
 	add("xz", xz1, mixed, xz.BuildIndex, 1, 5)
-	add("xz, small dictionary", ok(program(func(p *xz.Program) { p.LZMA.DictSize = 4096 }).Compress(nil, data)), data, xz.BuildIndex, 1, 4)
-	add("xz, only noise", ok(program(func(p *xz.Program) {}).Compress(nil, noise)), noise, xz.BuildIndex, 1, 2)
-	blocks := ok(program(func(p *xz.Program) { p.Threaded, p.BlockSize = true, 150_000 }).Compress(nil, data))
+	add("xz, small dictionary", ok(program(func(p *xz.Program) { p.LZMA.DictSize = 4096 }).Compress(context.Background(), nil, data)), data, xz.BuildIndex, 1, 4)
+	add("xz, only noise", ok(program(func(p *xz.Program) {}).Compress(context.Background(), nil, noise)), noise, xz.BuildIndex, 1, 2)
+	blocks := ok(program(func(p *xz.Program) { p.Threaded, p.BlockSize = true, 150_000 }).Compress(context.Background(), nil, data))
 	add("xz, blocks", blocks, data, xz.BuildIndex, 5, 3)
-	joined := slices.Concat(xz1, make([]byte, 8192+4), blocks, ok(program(func(p *xz.Program) { p.Check = xz.SHA256 }).Compress(nil, nil)), xz1, make([]byte, 4))
+	joined := slices.Concat(xz1, make([]byte, 8192+4), blocks, ok(program(func(p *xz.Program) { p.Check = xz.SHA256 }).Compress(context.Background(), nil, nil)), xz1, make([]byte, 4))
 	add("xz, joined", joined, slices.Concat(mixed, data, mixed), xz.BuildIndex, 7, 13)
 	for _, id := range []xz.FilterID{xz.X86, xz.PowerPC, xz.IA64, xz.ARM, xz.ARMThumb, xz.SPARC, xz.ARM64, xz.RISCV} {
 		p := program(func(p *xz.Program) { p.Filters, p.Check = []xz.Filter{{ID: id}}, xz.CRC32 })
-		add("xz "+id.String(), ok(p.Compress(nil, data)), data, xz.BuildIndex, 1, 5)
+		add("xz "+id.String(), ok(p.Compress(context.Background(), nil, data)), data, xz.BuildIndex, 1, 5)
 	}
 	for _, dist := range []uint32{1, 7, 256} {
 		p := program(func(p *xz.Program) {
 			p.Filters, p.Check = []xz.Filter{{ID: xz.Delta, Start: dist}, {ID: xz.X86, Start: 4096}, {ID: xz.IA64, Start: 0}}, xz.SHA256
 		})
-		add("xz, three filters", ok(p.Compress(nil, data)), data, xz.BuildIndex, 1, 5)
+		add("xz, three filters", ok(p.Compress(context.Background(), nil, data)), data, xz.BuildIndex, 1, 5)
 	}
-	add("xz, nothing", ok(program(func(p *xz.Program) {}).Compress(nil, nil)), nil, xz.BuildIndex, 0, 0)
+	add("xz, nothing", ok(program(func(p *xz.Program) {}).Compress(context.Background(), nil, nil)), nil, xz.BuildIndex, 0, 0)
 
-	lz := ok(lzip.New(lzip.Lzip, 126, 0).Compress(nil, mixed))
+	lz := ok(lzip.New(lzip.Lzip, 126, 0).Compress(context.Background(), nil, mixed))
 	add("lzip", lz, mixed, lzip.BuildIndex, 1, 8)
 	add("lzip, joined", slices.Concat(lz, lz), slices.Concat(mixed, mixed), lzip.BuildIndex, 2, 16)
 	add("lzip, and more", append(slices.Clone(lz), "more"...), mixed, lzip.BuildIndex, 1, 8)
 	add("lzip version 0", versionZero(lz), mixed, lzip.BuildIndex, 1, 8)
 
-	add("lzip 1.0, zeros", ok(lzip.New(lzip.Lzip, 100, 1).Compress(nil, make([]byte, 300_000))), make([]byte, 300_000), lzip.BuildIndex, 1, 3)
+	add("lzip 1.0, zeros", ok(lzip.New(lzip.Lzip, 100, 1).Compress(context.Background(), nil, make([]byte, 300_000))), make([]byte, 300_000), lzip.BuildIndex, 1, 3)
 
 	e := lzma.XZ5_8_5.Preset(0, false)
-	add("lzma", ok(e.Compress(nil, mixed)), mixed, lzma.BuildIndex, 1, 8)
+	add("lzma", ok(e.Compress(context.Background(), nil, mixed)), mixed, lzma.BuildIndex, 1, 8)
 	e.Props = lzma.Props{LC: 0, LP: 4, PB: 4}
 	h := lzma.Header{Props: e.Props, DictSize: e.DictSize, Size: int64(len(mixed))}
-	add("lzma with size", append(ok(e.CompressRaw(h.Append(nil), mixed, false)), "more"...), mixed, lzma.BuildIndex, 1, 8)
+	add("lzma with size", append(ok(e.CompressRaw(context.Background(), h.Append(nil), mixed, false)), "more"...), mixed, lzma.BuildIndex, 1, 8)
 	zeros := make([]byte, 1_000_000) // points within matches
 	raw := func(ctx context.Context, r io.ReaderAt, n int64, o seek.Options) (*seek.Index, error) {
 		return lzma.BuildRawIndex(ctx, r, n, lzma.Header{Props: h.Props, DictSize: h.DictSize, Size: -1}, o)
 	}
-	add("raw, zeros", ok(e.CompressRaw(nil, zeros, true)), zeros, raw, 1, 10)
+	add("raw, zeros", ok(e.CompressRaw(context.Background(), nil, zeros, true)), zeros, raw, 1, 10)
 
 	// LZMA2 whose dictionary begins anew, with less than a dictionary since.
-	two := ok(e.Compress2(nil, data[:100_000]))
+	two := ok(e.Compress2(context.Background(), nil, data[:100_000]))
 	e.Props = lzma.Props{LC: 3, PB: 2}
-	two = append(two[:len(two)-1], ok(e.Compress2(nil, mixed))...)
+	two = append(two[:len(two)-1], ok(e.Compress2(context.Background(), nil, mixed))...)
 	add("LZMA2, anew", two, append(slices.Clone(data[:100_000]), mixed...),
 		func(ctx context.Context, r io.ReaderAt, n int64, o seek.Options) (*seek.Index, error) {
 			return seek.Build(ctx, r, n, []seek.Part{{Packed: n, Size: -1, LZMA2: true, DictSize: e.DictSize}}, o)
@@ -322,8 +322,8 @@ func TestWrongPart(t *testing.T) {
 	ok := must(t)
 	data := lzmatest.Words(lzmatest.NewRNG(1), 100_000)
 	e := lzma.XZ5_8_5.Preset(0, false)
-	marker, none := ok(e.CompressRaw(nil, data, true)), ok(e.CompressRaw(nil, data, false))
-	two := append(ok(e.Compress2(nil, data)), 0, 0)
+	marker, none := ok(e.CompressRaw(context.Background(), nil, data, true)), ok(e.CompressRaw(context.Background(), nil, data, false))
+	two := append(ok(e.Compress2(context.Background(), nil, data)), 0, 0)
 	size := int64(len(data))
 	one := func(file []byte, change func(p *seek.Part)) ([]byte, seek.Part) {
 		p := seek.Part{Packed: int64(len(file)), Size: size, Props: e.Props.Byte(), DictSize: e.DictSize}
@@ -376,7 +376,7 @@ func small(t testing.TB) (file, data, index []byte) {
 	p := xz.New(lzma.XZ5_8_5, 0, false)
 	p.LZMA.DictSize = 4096
 	p.Filters = []xz.Filter{{ID: xz.Delta, Start: 3}, {ID: xz.X86, Start: 0}}
-	file = must(t)(p.Compress(nil, data))
+	file = must(t)(p.Compress(context.Background(), nil, data))
 	x, err := xz.BuildIndex(ctx, bytes.NewReader(file), int64(len(file)), seek.Options{Spacing: 1})
 	if err != nil {
 		t.Fatal(err)

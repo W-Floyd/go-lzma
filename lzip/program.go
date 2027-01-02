@@ -346,12 +346,17 @@ func orMax(n int64) int64 {
 }
 
 // Compress appends to dst the .lz file that the program makes of a file src.
-func (p Program) Compress(dst, src []byte) ([]byte, error) {
+func (p Program) Compress(ctx context.Context, dst, src []byte) ([]byte, error) {
 	if err := p.check(); err != nil {
 		return dst, err
 	}
-	out := p.compress(dst, src, nil)
-	return out, nil
+	if err := ctx.Err(); err != nil {
+		return dst, err
+	}
+	if out := p.compress(dst, src, coder.Until(ctx)); out != nil {
+		return out, nil
+	}
+	return dst, ctx.Err()
 }
 
 // dataSize is how much plzip gives to a member, and the program with the dictionary for it.
@@ -372,8 +377,8 @@ func (p Program) dataSize() (int64, Program) {
 func (p Program) compress(dst, src []byte, target *coder.Target) []byte {
 	if p.Tool == Plzip {
 		size, p := p.dataSize()
-		if target == nil {
-			return p.members(dst, src, size)
+		if target.Any {
+			return p.members(target.Ctx, dst, src, size)
 		}
 		for first := true; first || len(src) > 0; first = false {
 			n := min(size, int64(len(src)))
@@ -414,17 +419,21 @@ func (p Program) compress(dst, src []byte, target *coder.Target) []byte {
 	}
 }
 
-// members appends one for each size bytes of src. It makes them at the same time.
-func (p Program) members(dst, src []byte, size int64) []byte {
+// members appends one for each size bytes of src. It makes them at the same time. It returns nil if ctx is
+// done before.
+func (p Program) members(ctx context.Context, dst, src []byte, size int64) []byte {
 	n := max(1, int((int64(len(src))+size-1)/size))
 	all := make([][]byte, n)
-	parallel.Each(context.Background(), 0, n, func(i int) bool {
+	parallel.Each(ctx, 0, n, func(i int) bool {
 		in := src[int64(i)*size:]
 		in = in[:min(size, int64(len(in)))]
-		all[i], _ = p.member(int64(len(in)), int64(len(in))).append(nil, in, nil)
-		return true
+		all[i], _ = p.member(int64(len(in)), int64(len(in))).append(nil, in, coder.Until(ctx))
+		return all[i] != nil
 	})
 	for _, m := range all {
+		if m == nil {
+			return nil
+		}
 		dst = append(dst, m...)
 	}
 	return dst

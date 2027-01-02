@@ -5,6 +5,7 @@ package xz
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"testing"
 
@@ -25,7 +26,7 @@ func TestFind(t *testing.T) {
 	zip := func(r lzma.SDKRelease, level int, f func(*SevenZip)) []byte {
 		p := NewSevenZip(r, level)
 		f(&p)
-		out, err := p.Compress(nil, mixed)
+		out, err := p.Compress(context.Background(), nil, mixed)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,7 +66,7 @@ func TestFind(t *testing.T) {
 			file := c.file
 			if file == nil {
 				var err error
-				if file, err = c.p.Compress(nil, c.plain); err != nil {
+				if file, err = c.p.Compress(context.Background(), nil, c.plain); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -79,20 +80,20 @@ func TestFind(t *testing.T) {
 			if r.String() != c.want {
 				t.Errorf("%v", r)
 			}
-			if again, err := r.Compress(nil, plain); err != nil || !bytes.Equal(again, file) {
+			if again, err := r.Compress(context.Background(), nil, plain); err != nil || !bytes.Equal(again, file) {
 				t.Error("the recipe gives another file", err)
 			}
 			if p := r.Streams[0].Program; p != nil {
-				if again, err := p.Compress(nil, plain); err != nil || !bytes.Equal(again, file) {
+				if again, err := p.Compress(context.Background(), nil, plain); err != nil || !bytes.Equal(again, file) {
 					t.Error("the program gives another file", err)
 				}
 			}
 			if p := r.Streams[0].SevenZip; p != nil {
-				if again, err := p.Compress(nil, plain); err != nil || !bytes.Equal(again, file) {
+				if again, err := p.Compress(context.Background(), nil, plain); err != nil || !bytes.Equal(again, file) {
 					t.Error("the program gives another file", err)
 				}
 			}
-			if _, err := r.Compress(nil, append(plain, 0)); err != lzma.ErrOptions {
+			if _, err := r.Compress(context.Background(), nil, append(plain, 0)); err != lzma.ErrOptions {
 				t.Error("too much data:", err)
 			}
 		})
@@ -101,21 +102,21 @@ func TestFind(t *testing.T) {
 
 func TestFindSeveral(t *testing.T) {
 	a, b := lzmatest.Words(lzmatest.NewRNG(1), 40000), lzmatest.Mixed(lzmatest.NewRNG(2), 50000)
-	file, _ := New(0, 6, false).Compress(nil, a)
+	file, _ := New(0, 6, false).Compress(context.Background(), nil, a)
 	file = append(file, make([]byte, 8)...)
-	file, _ = New(lzma.XZ5_2_5, 2, false).Compress(file, b)
+	file, _ = New(lzma.XZ5_2_5, 2, false).Compress(context.Background(), file, b)
 	r, plain, err := Search{}.Find(t.Context(), file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := r.Compress(nil, plain); err != nil || !bytes.Equal(again, file) || len(r.Streams) != 2 || r.Streams[0].Padding != 8 {
+	if again, err := r.Compress(context.Background(), nil, plain); err != nil || !bytes.Equal(again, file) || len(r.Streams) != 2 || r.Streams[0].Padding != 8 {
 		t.Error(r, err)
 	}
 }
 
 func TestFindNothing(t *testing.T) {
 	plain := lzmatest.Mixed(lzmatest.NewRNG(2), 50000)
-	good, _ := New(0, 6, false).Compress(nil, plain)
+	good, _ := New(0, 6, false).Compress(context.Background(), nil, plain)
 	if _, _, err := (Search{Limit: 49999}).Find(t.Context(), good); err != lzma.ErrTooLarge {
 		t.Error(err)
 	}
@@ -127,7 +128,7 @@ func TestFindNothing(t *testing.T) {
 	// What no encoder does: a match finder that finds little.
 	odd := New(0, 6, false)
 	odd.LZMA.Depth, odd.LZMA.Nice = 3, 77
-	file, _ := odd.Compress(nil, plain)
+	file, _ := odd.Compress(context.Background(), nil, plain)
 	if r, _, err := (Search{}).Find(t.Context(), file); !errors.Is(err, lzma.ErrNotFound) {
 		t.Error(r, err)
 	}
@@ -138,9 +139,9 @@ func FuzzFind(f *testing.F) {
 	plain := lzmatest.Words(lzmatest.NewRNG(5), 300)
 	p := New(0, 1, false)
 	p.Filters, p.BlockSize = []Filter{{Delta, 2}}, 200
-	good, _ := p.Compress(nil, plain)
+	good, _ := p.Compress(context.Background(), nil, plain)
 	f.Add(good)
-	other, _ := NewSevenZip(0, 1).Compress(nil, plain)
+	other, _ := NewSevenZip(0, 1).Compress(context.Background(), nil, plain)
 	f.Add(append(good, other...))
 	some := lzma.Search{Workers: 1, Encoders: []lzma.Encoder{lzma.LatestXZ.Preset(1, false), lzma.LatestSDK.Level(1)}}
 	f.Fuzz(func(t *testing.T, file []byte) {
@@ -148,7 +149,7 @@ func FuzzFind(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if again, err := r.Compress(nil, plain); err != nil || !bytes.Equal(again, file) {
+		if again, err := r.Compress(context.Background(), nil, plain); err != nil || !bytes.Equal(again, file) {
 			t.Error("another file", err)
 		}
 	})

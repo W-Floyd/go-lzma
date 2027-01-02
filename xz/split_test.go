@@ -21,7 +21,7 @@ func TestProgress(t *testing.T) {
 	blocks := one
 	blocks.BlockSize = 200_000
 	for name, p := range map[string]Program{"one block": one, "several": blocks} {
-		file, err := p.Compress(nil, data)
+		file, err := p.Compress(context.Background(), nil, data)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,7 +65,7 @@ func TestSplit(t *testing.T) {
 	blocks.BlockSize = 290_000 // the last one is stored
 	var files []byte
 	for _, p := range []Program{one, blocks} {
-		want, err := p.Compress(nil, data)
+		want, err := p.Compress(context.Background(), nil, data)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,7 +96,7 @@ func TestSplit(t *testing.T) {
 		}
 		files = append(files, want...)
 	}
-	seven, err := NewSevenZip(2301, 1).Compress(nil, data[:100_000])
+	seven, err := NewSevenZip(2301, 1).Compress(context.Background(), nil, data[:100_000])
 	if err != nil {
 		t.Fatal(err)
 	}

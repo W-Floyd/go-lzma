@@ -5,6 +5,7 @@ package lzip
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -27,7 +28,7 @@ func compressor(t testing.TB, p Program, args ...string) lzmatest.Compressor {
 		Program: "lzip/lzipenc",
 		Args:    append([]string{"bin=ORACLES/lzip/" + dir + "/" + r + "/" + p.Tool.String()}, args...),
 		Compress: func(dst, src []byte) []byte {
-			dst, err := p.Compress(dst, src)
+			dst, err := p.Compress(context.Background(), dst, src)
 			if err != nil {
 				t.Error(err)
 			}
@@ -112,7 +113,7 @@ func TestReader(t *testing.T) {
 	for _, r := range []Release{1, 103, 104, 126} {
 		var file, want []byte
 		for _, in := range all {
-			file, _ = New(Lzip, r, 6).Compress(file, in.Data)
+			file, _ = New(Lzip, r, 6).Compress(context.Background(), file, in.Data)
 			want = append(want, in.Data...)
 		}
 		got, err := io.ReadAll(NewReader(bytes.NewReader(append(file, "trailing"...))))
@@ -133,4 +134,16 @@ func TestRelease(t *testing.T) {
 	if got := New(Lzip, 0, 9).String(); got != "lzip 1.26 -9" {
 		t.Error(got)
 	}
+}
+
+func TestCanceled(t *testing.T) {
+	data := lzmatest.Words(lzmatest.NewRNG(5), 400_000)
+	all := map[string]func(ctx context.Context) ([]byte, error){}
+	for _, p := range []Program{New(Lzip, 126, 0), New(Lzip, 126, 6), New(Plzip, 113, 6)} {
+		all[p.String()] = func(ctx context.Context) ([]byte, error) { return p.Compress(ctx, nil, data) }
+	}
+	several := New(Plzip, 113, 6)
+	several.DataSize = 100_000
+	all["several members"] = func(ctx context.Context) ([]byte, error) { return several.Compress(ctx, nil, data) }
+	lzmatest.Canceled(t, all)
 }

@@ -4,6 +4,7 @@
 package xz
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -99,19 +100,19 @@ func (p SevenZip) plan(size int64) (e lzma.SDK, l layout, sizes []int64, err err
 }
 
 // Compress appends the .xz file to dst that the program makes of a file src.
-func (p SevenZip) Compress(dst, src []byte) ([]byte, error) {
-	return p.compress(dst, src, nil)
+func (p SevenZip) Compress(ctx context.Context, dst, src []byte) ([]byte, error) {
+	return p.compress(ctx, dst, src, nil)
 }
 
-func (p SevenZip) compress(dst, src []byte, compress func(i int, dst, in []byte) ([]byte, error)) ([]byte, error) {
+func (p SevenZip) compress(ctx context.Context, dst, src []byte, compress func(i int, dst, in []byte) ([]byte, error)) ([]byte, error) {
 	e, l, sizes, err := p.plan(int64(len(src)))
 	if err != nil {
 		return dst, err
 	}
 	if compress == nil {
-		compress = func(_ int, dst, in []byte) ([]byte, error) { return e.Compress2(dst, in) }
+		compress = func(_ int, dst, in []byte) ([]byte, error) { return e.Compress2(ctx, dst, in) }
 	}
-	if _, err := e.Compress2(nil, nil); err != nil {
+	if _, err := e.Compress2(ctx, nil, nil); err != nil {
 		return dst, err
 	}
 	return writeBlocks(dst, src, p.Check, sizes, func(int) layout { return l }, compress)

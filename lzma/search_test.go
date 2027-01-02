@@ -5,6 +5,7 @@ package lzma
 
 import (
 	"bytes"
+	"context"
 	"slices"
 	"testing"
 
@@ -34,12 +35,12 @@ func TestSearch(t *testing.T) {
 					var found []Encoder
 					var err error
 					if two {
-						if packed, err = e.Compress2(nil, plain); err != nil {
+						if packed, err = e.Compress2(context.Background(), nil, plain); err != nil {
 							continue
 						}
 						found, err = Search{}.Find2(t.Context(), packed, plain, 0)
 					} else {
-						if packed, err = e.CompressRaw(nil, plain, true); err != nil {
+						if packed, err = e.CompressRaw(context.Background(), nil, plain, true); err != nil {
 							t.Fatal(err)
 						}
 						h := Header{Props: Props{3, 0, 2}, DictSize: 0}
@@ -65,7 +66,7 @@ func TestSearch(t *testing.T) {
 
 func TestFindFile(t *testing.T) {
 	plain := lzmatest.Mixed(lzmatest.NewRNG(5), 200000)
-	file, _ := XZ5_2_5.Preset(7, false).Compress(nil, plain)
+	file, _ := XZ5_2_5.Preset(7, false).Compress(context.Background(), nil, plain)
 	r, got, err := Search{}.Find(t.Context(), file, 1<<20)
 	if err != nil || !bytes.Equal(got, plain) {
 		t.Fatal(err)
@@ -73,7 +74,7 @@ func TestFindFile(t *testing.T) {
 	if r.String() != "liblzma from xz 5.8.5, preset 7" {
 		t.Error(r)
 	}
-	if again, err := r.Compress(nil, plain); err != nil || !bytes.Equal(again, file) {
+	if again, err := r.Compress(context.Background(), nil, plain); err != nil || !bytes.Equal(again, file) {
 		t.Error("not the same file", err)
 	}
 	if n := len(r.Encoder.(XZ).Same()); n != 45 {
@@ -116,12 +117,24 @@ func TestAlike(t *testing.T) {
 				t.Error("want", c.alike)
 			}
 			if c.alike {
-				a, err := c.a.Compress2(nil, plain)
-				b, err2 := c.b.Compress2(nil, plain)
+				a, err := c.a.Compress2(context.Background(), nil, plain)
+				b, err2 := c.b.Compress2(context.Background(), nil, plain)
 				if err != nil || err2 != nil || !bytes.Equal(a, b) {
 					t.Error("another output", err, err2)
 				}
 			}
 		})
 	}
+}
+
+func TestCanceled(t *testing.T) {
+	data := lzmatest.Words(lzmatest.NewRNG(5), 400_000)
+	all := map[string]func(ctx context.Context) ([]byte, error){}
+	for _, e := range []Encoder{XZ5_8_5.Preset(0, false), XZ5_8_5.Preset(6, false), Utils(7), SDKRelease(1900).Level(1), SDKRelease(1900).Level(5)} {
+		all[e.String()] = func(ctx context.Context) ([]byte, error) { return e.CompressRaw(ctx, nil, data, true) }
+		if s, ok := e.(SDK); !ok || s.Release != 432 {
+			all[e.String()+", LZMA2"] = func(ctx context.Context) ([]byte, error) { return e.Compress2(ctx, nil, data) }
+		}
+	}
+	lzmatest.Canceled(t, all)
 }

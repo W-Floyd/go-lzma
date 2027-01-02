@@ -25,9 +25,9 @@ type Encoder interface {
 	// String names the program, its release and the options.
 	fmt.Stringer
 	// CompressRaw appends LZMA without a header to dst, with an end marker if marker is set.
-	CompressRaw(dst, src []byte, marker bool) ([]byte, error)
+	CompressRaw(ctx context.Context, dst, src []byte, marker bool) ([]byte, error)
 	// Compress2 appends LZMA2 to dst.
-	Compress2(dst, src []byte) ([]byte, error)
+	Compress2(ctx context.Context, dst, src []byte) ([]byte, error)
 
 	// encode returns nil if that is not what target wants.
 	encode(j job, dst, src []byte, target *coder.Target) []byte
@@ -54,6 +54,17 @@ type job struct {
 	two    bool // LZMA2
 	marker bool
 	size   int // of all data, of which the encoder may get only the first
+}
+
+// compress is encode for no target. The options must be valid.
+func compress(ctx context.Context, e Encoder, j job, dst, src []byte) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return dst, err
+	}
+	if out := e.encode(j, dst, src, coder.Until(ctx)); out != nil {
+		return out, nil
+	}
+	return dst, ctx.Err()
 }
 
 // Search finds what made some data, by trying all that differ. The zero value tries the
@@ -341,8 +352,8 @@ type Recipe struct {
 }
 
 // Compress appends the file to dst. The header is not adapted to src.
-func (r Recipe) Compress(dst, src []byte) ([]byte, error) {
-	return r.Encoder.CompressRaw(r.Header.Append(dst), src, r.Marker)
+func (r Recipe) Compress(ctx context.Context, dst, src []byte) ([]byte, error) {
+	return r.Encoder.CompressRaw(ctx, r.Header.Append(dst), src, r.Marker)
 }
 
 func (r Recipe) String() string { return r.Encoder.String() }

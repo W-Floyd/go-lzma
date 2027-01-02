@@ -4,15 +4,16 @@
 package lzma
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
 	"github.com/W-Floyd/go-lzma/internal/lzmatest"
 )
 
-func must(t *testing.T, f func(dst, src []byte) ([]byte, error)) func(dst, src []byte) []byte {
+func must(t *testing.T, f func(ctx context.Context, dst, src []byte) ([]byte, error)) func(dst, src []byte) []byte {
 	return func(dst, src []byte) []byte {
-		out, err := f(dst, src)
+		out, err := f(t.Context(), dst, src)
 		if err != nil {
 			t.Error(err)
 		}
@@ -30,8 +31,8 @@ func levelsSDK(t *testing.T, releases ...SDKRelease) (all []lzmatest.Compressor)
 				Name:    fmt.Sprintf("%v-raw1-%d", r, level),
 				Program: fmt.Sprintf("sdk/%d/sdkenc", r),
 				Args:    []string{"format=raw1", "input=mem", fmt.Sprint("level=", level)},
-				Compress: must(t, func(dst, src []byte) ([]byte, error) {
-					return e.CompressRaw(dst, src, false)
+				Compress: must(t, func(ctx context.Context, dst, src []byte) ([]byte, error) {
+					return e.CompressRaw(ctx, dst, src, false)
 				}),
 			})
 			if r < 904 || level%4 != 1 {
@@ -56,8 +57,8 @@ func filesSDK(t *testing.T) (all []lzmatest.Compressor) {
 			Program: fmt.Sprintf("sdk/%d/lzma", r),
 			Args:    []string{"e", "IN", "OUT"},
 			Command: true,
-			Compress: must(t, func(dst, src []byte) ([]byte, error) {
-				return r.Alone(int64(len(src))).Compress(dst, src)
+			Compress: must(t, func(ctx context.Context, dst, src []byte) ([]byte, error) {
+				return r.Alone(int64(len(src))).Compress(ctx, dst, src)
 			}),
 		})
 		if r >= 1505 {

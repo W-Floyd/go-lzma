@@ -73,7 +73,7 @@ func split(ctx context.Context, all compressor, dst, src []byte, spacing int) ([
 		}
 		x, ok := e.(lzma.XZ)
 		if !ok {
-			return e.Compress2(dst, in)
+			return e.Compress2(ctx, dst, in)
 		}
 		out, s, err := x.Split2(ctx, dst, in, spacing)
 		if err == nil {
@@ -108,7 +108,7 @@ func compressSplit(ctx context.Context, all compressor, dst, src []byte, s Split
 		case i >= len(s) || ok != (s[i] != nil):
 			return dst, lzma.ErrSplit
 		case !ok:
-			return e.Compress2(dst, in)
+			return e.Compress2(ctx, dst, in)
 		}
 		x.Release = x.Release.OrLatest()
 		if s[i].Encoder() != x || !s[i].LZMA2() {

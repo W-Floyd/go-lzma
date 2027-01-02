@@ -5,6 +5,7 @@ package xz
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -28,7 +29,7 @@ func inBlocks(t testing.TB, data []byte, size int64, change func(p *Program)) []
 	if change != nil {
 		change(&p)
 	}
-	file, err := p.Compress(nil, data)
+	file, err := p.Compress(context.Background(), nil, data)
 	if err != nil {
 		t.Fatal(err)
 	}

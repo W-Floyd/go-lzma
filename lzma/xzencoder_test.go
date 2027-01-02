@@ -5,6 +5,7 @@ package lzma
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"flag"
 	"fmt"
@@ -210,7 +211,7 @@ func TestMemory(t *testing.T) {
 
 func TestRawReader(t *testing.T) {
 	data := lzmatest.Mixed(lzmatest.NewRNG(3), 150000)
-	packed, err := goldenState.CompressRaw(nil, data, true)
+	packed, err := goldenState.CompressRaw(context.Background(), nil, data, true)
 	if err != nil {
 		t.Fatal(err)
 	}
