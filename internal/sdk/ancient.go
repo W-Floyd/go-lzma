@@ -23,6 +23,7 @@ type ancient struct {
 
 func encodeAncient(dst, data []byte, o Options, marker bool, target *coder.Target) []byte {
 	a := &ancient{finder: newAncientFinder(data, o), oldest: o.Release < 430, prefer: o.Normal, composed: o.More}
+	defer freeTable(a.finder.main)
 	a.encoder = &encoder{Options: o, finder: &finder{data: data, fb: o.FB}}
 	a.t = coder.CostsOld
 	a.Reset(o.Props)
@@ -359,7 +360,7 @@ func newAncientFinder(data []byte, o Options) *ancientFinder {
 	case o.Hash == BT4b:
 		size = 1 << 23
 	}
-	f.main = make([]uint32, size)
+	f.main = newTable(size)
 	if f.bytes >= 3 {
 		f.hash2 = make([]uint32, 1<<10)
 	}

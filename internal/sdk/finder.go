@@ -130,7 +130,7 @@ func newFinder(data []byte, o Options) *finder {
 	if o.Hash >= 4 {
 		f.hash3 = make([]uint32, size3)
 	}
-	f.main = make([]uint32, uint64(f.mask)+1)
+	f.main = newTable(int(f.mask) + 1)
 	f.ring = min(f.dict, len(data)) + 1
 	n := f.ring
 	if f.tree {

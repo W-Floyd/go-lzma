@@ -90,6 +90,7 @@ func Encode(dst, data []byte, o Options, marker bool, target *coder.Target) []by
 		return encodeAncient(dst, data, o, marker, target)
 	}
 	e := newEncoder(data, o)
+	defer freeTable(e.main)
 	e.Out = dst
 	e.Init()
 	if e.normal != nil {
@@ -156,6 +157,7 @@ func (m *model) restore(e *encoder) {
 
 func encodeBlock(dst, data []byte, o Options, target *coder.Target) []byte {
 	e := newEncoder(data, o)
+	defer freeTable(e.main)
 	window, fullPacked := 1<<11, 49152
 	if o.Release < 1806 {
 		window, fullPacked = 1<<12, 57343
